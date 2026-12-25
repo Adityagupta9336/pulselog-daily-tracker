@@ -1,0 +1,3844 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>PulseLog — Daily Progress &amp; Achievement Tracker</title>
+  <meta name="description" content="PulseLog is a dark-mode-first daily progress, DSA streak calendar, JLPT kana/kanji tracker, and weekly review command center." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace']
+          },
+          colors: {
+            surface: {
+              DEFAULT: '#09090b',
+              card: '#111115',
+              elevated: '#17171d',
+              hover: '#1d1d25'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-base: #09090b;
+      --bg-card: #111115;
+      --border-subtle: #27272a;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #09090b;
+      color: #f4f4f5;
+      font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Subtle grid background aura */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        radial-gradient(ellipse 65% 40% at 50% -12%, rgba(16, 185, 129, 0.065), transparent 70%),
+        radial-gradient(ellipse 40% 30% at 92% 8%, rgba(139, 92, 246, 0.045), transparent 70%);
+      z-index: 0;
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+    }
+
+    .card {
+      background-color: #111115;
+      border: 1px solid #27272a;
+      border-radius: 14px;
+    }
+
+    .card-elevated {
+      background-color: #16161c;
+      border: 1px solid #27272a;
+      border-radius: 12px;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    @keyframes panelFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .panel-enter {
+      animation: panelFadeIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes modalIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.97);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .modal-enter {
+      animation: modalIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes toastIn {
+      from {
+        opacity: 0;
+        transform: translateX(18px) scale(0.96);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+      }
+    }
+
+    .toast-enter {
+      animation: toastIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes todayPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9), 0 0 0 6px rgba(16, 185, 129, 0.35);
+      }
+      50% {
+        box-shadow: 0 0 0 2px rgba(255, 255, 255, 1), 0 0 0 11px rgba(16, 185, 129, 0);
+      }
+    }
+
+    .today-spotlight {
+      animation: todayPulse 0.9s ease-in-out 2;
+      position: relative;
+      z-index: 10;
+    }
+
+    /* Dark scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #09090b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272a;
+      border-radius: 9999px;
+      border: 2px solid #09090b;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3f3f46;
+    }
+
+    /* Native date picker dark styling */
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.85);
+      cursor: pointer;
+    }
+
+    /* Mobile bottom safe area */
+    .safe-pb {
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+
+    /* Gojuon tile press feel */
+    .kana-tile {
+      transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .kana-tile:active {
+      transform: scale(0.95);
+    }
+
+    .cal-day {
+      transition: transform 0.1s ease, border-color 0.12s ease, background-color 0.12s ease;
+    }
+    .cal-day:hover {
+      transform: translateY(-1px);
+    }
+    .cal-day:active {
+      transform: scale(0.94);
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-[#09090b] text-zinc-100 min-h-screen selection:bg-emerald-500/30 selection:text-emerald-200">
+  <div class="app-shell flex min-h-screen">
+    <!-- Desktop Left Sidebar -->
+    <aside class="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:left-0 bg-[#0b0b0f]/95 backdrop-blur-md border-r border-zinc-800/90 z-30">
+      <div class="flex items-center gap-3 px-5 py-5 border-b border-zinc-800/80">
+        <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
+          <i data-lucide="activity" class="w-5 h-5 text-emerald-400"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-sm font-semibold tracking-tight text-white">PulseLog</h1>
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          </div>
+          <p class="text-[11px] font-mono text-zinc-500 truncate">Daily Command Center</p>
+        </div>
+      </div>
+
+      <nav id="desktop-nav" class="flex-1 px-3 py-4 space-y-1 overflow-y-auto" aria-label="Primary Navigation">
+        <!-- Populated by JS -->
+      </nav>
+
+      <div class="p-3 border-t border-zinc-800/80 space-y-2">
+        <button id="btn-open-sync-desktop" type="button" class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-zinc-900/80 hover:bg-zinc-800/80 border border-zinc-800 transition text-left group">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span id="sync-dot-desktop" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+            <div class="min-w-0">
+              <p id="sync-label-desktop" class="text-xs font-medium text-zinc-200 truncate">Local Mode</p>
+              <p id="sync-sub-desktop" class="text-[10px] font-mono text-zinc-500 truncate">localStorage active</p>
+            </div>
+          </div>
+          <i data-lucide="settings-2" class="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300 shrink-0"></i>
+        </button>
+        <div class="flex items-center justify-between px-2 pt-0.5 text-[10px] font-mono text-zinc-600">
+          <span id="sidebar-today-date">--</span>
+          <span>v1.0</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Mobile Top Header -->
+    <header class="lg:hidden fixed top-0 inset-x-0 h-14 bg-[#0b0b0f]/95 backdrop-blur-md border-b border-zinc-800/90 z-30 flex items-center justify-between px-4">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
+          <i data-lucide="activity" class="w-4 h-4 text-emerald-400"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-sm font-semibold tracking-tight text-white">PulseLog</span>
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          </div>
+          <p id="mobile-header-subtitle" class="text-[10px] font-mono text-zinc-500 leading-none">Dashboard</p>
+        </div>
+      </div>
+      <button id="btn-open-sync-mobile" type="button" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-mono text-zinc-300 hover:bg-zinc-800 transition">
+        <span id="sync-dot-mobile" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+        <span id="sync-label-mobile">Local</span>
+      </button>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 lg:pl-64 min-w-0 pt-14 lg:pt-0 pb-24 lg:pb-10">
+      <div id="app-content" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
+        <!-- Active Tab View Rendered Here -->
+      </div>
+    </main>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav id="mobile-nav" class="lg:hidden fixed bottom-0 inset-x-0 bg-[#0b0b0f]/95 backdrop-blur-md border-t border-zinc-800/90 z-30 safe-pb" aria-label="Mobile Navigation">
+      <!-- Populated by JS -->
+    </nav>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-20 lg:bottom-6 right-4 lg:right-6 z-50 flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2rem)] sm:w-80 pointer-events-none"></div>
+
+  <!-- Modal Root -->
+  <div id="modal-root" class="fixed inset-0 z-50 hidden"></div>
+
+  <script type="module">
+    /**
+     * =========================================================================
+     * PulseLog — Complete Single-File Daily Progress & Achievement Tracker
+     * -------------------------------------------------------------------------
+     * Optional Firebase Firestore Config:
+     * Paste your Firebase config object below (or configure it inside the app
+     * via the "Local Mode" button in the sidebar/header). When null, PulseLog
+     * runs seamlessly in Local Mode using localStorage.
+     * =========================================================================
+     */
+    const firebaseConfig = null;
+    /*
+    Example:
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT.appspot.com",
+      messagingSenderId: "000000000000",
+      appId: "1:000000000000:web:xxxxxxxxxxxx"
+    };
+    */
+
+    const STORAGE_KEYS = {
+      state: 'pulselog_v1_state',
+      fbConfig: 'pulselog_firebase_config',
+      workspaceId: 'pulselog_workspace_id',
+      romaji: 'pulselog_show_romaji'
+    };
+
+    const CATEGORIES = [
+      { id: 'DSA & CP', label: 'DSA & CP', short: 'DSA', icon: 'code-2', badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25', bar: 'bg-emerald-500', dot: 'bg-emerald-400' },
+      { id: 'Projects & Startup', label: 'Projects & Startup', short: 'Projects', icon: 'rocket', badge: 'bg-violet-500/15 text-violet-300 border-violet-500/25', bar: 'bg-violet-500', dot: 'bg-violet-400' },
+      { id: 'Cybersecurity', label: 'Cybersecurity', short: 'Security', icon: 'shield', badge: 'bg-rose-500/15 text-rose-300 border-rose-500/25', bar: 'bg-rose-500', dot: 'bg-rose-400' },
+      { id: 'Academics', label: 'Academics', short: 'Academics', icon: 'book-open', badge: 'bg-sky-500/15 text-sky-300 border-sky-500/25', bar: 'bg-sky-500', dot: 'bg-sky-400' },
+      { id: 'Personal / Health', label: 'Personal / Health', short: 'Personal', icon: 'heart-pulse', badge: 'bg-amber-500/15 text-amber-300 border-amber-500/25', bar: 'bg-amber-500', dot: 'bg-amber-400' }
+    ];
+
+    const CATEGORY_MAP = Object.fromEntries(CATEGORIES.map(c => [c.id, c]));
+
+    const TABS = [
+      { id: 'dashboard', label: 'Dashboard', mobileLabel: 'Home', icon: 'layout-dashboard' },
+      { id: 'dsa', label: 'DSA Tracker', mobileLabel: 'DSA', icon: 'calendar-check-2' },
+      { id: 'jlpt', label: 'JLPT Progress', mobileLabel: 'JLPT', icon: 'languages' },
+      { id: 'log', label: 'Log Today', mobileLabel: 'Log', icon: 'pen-line' },
+      { id: 'history', label: 'History', mobileLabel: 'History', icon: 'history' },
+      { id: 'review', label: 'Weekly Review', mobileLabel: 'Review', icon: 'trophy' }
+    ];
+
+    const FOCUS_META = {
+      1: { label: 'Drained', short: '1', color: 'text-rose-400 border-rose-500/40 bg-rose-500/15' },
+      2: { label: 'Low', short: '2', color: 'text-orange-400 border-orange-500/40 bg-orange-500/15' },
+      3: { label: 'Steady', short: '3', color: 'text-amber-300 border-amber-500/40 bg-amber-500/15' },
+      4: { label: 'Locked In', short: '4', color: 'text-emerald-300 border-emerald-500/40 bg-emerald-500/15' },
+      5: { label: 'Peak Flow', short: '5', color: 'text-sky-300 border-sky-500/40 bg-sky-500/15' }
+    };
+
+    // Exact 46 Basic Gojuon Hiragana (5 columns × 11 rows with standard gaps)
+    const HIRAGANA_GRID = [
+      { row: 'a', cells: [
+        { char: 'あ', romaji: 'a' }, { char: 'い', romaji: 'i' }, { char: 'う', romaji: 'u' }, { char: 'え', romaji: 'e' }, { char: 'お', romaji: 'o' }
+      ]},
+      { row: 'k', cells: [
+        { char: 'か', romaji: 'ka' }, { char: 'き', romaji: 'ki' }, { char: 'く', romaji: 'ku' }, { char: 'け', romaji: 'ke' }, { char: 'こ', romaji: 'ko' }
+      ]},
+      { row: 's', cells: [
+        { char: 'さ', romaji: 'sa' }, { char: 'し', romaji: 'shi' }, { char: 'す', romaji: 'su' }, { char: 'せ', romaji: 'se' }, { char: 'そ', romaji: 'so' }
+      ]},
+      { row: 't', cells: [
+        { char: 'た', romaji: 'ta' }, { char: 'ち', romaji: 'chi' }, { char: 'つ', romaji: 'tsu' }, { char: 'て', romaji: 'te' }, { char: 'と', romaji: 'to' }
+      ]},
+      { row: 'n', cells: [
+        { char: 'な', romaji: 'na' }, { char: 'に', romaji: 'ni' }, { char: 'ぬ', romaji: 'nu' }, { char: 'ね', romaji: 'ne' }, { char: 'の', romaji: 'no' }
+      ]},
+      { row: 'h', cells: [
+        { char: 'は', romaji: 'ha' }, { char: 'ひ', romaji: 'hi' }, { char: 'ふ', romaji: 'fu' }, { char: 'へ', romaji: 'he' }, { char: 'ほ', romaji: 'ho' }
+      ]},
+      { row: 'm', cells: [
+        { char: 'ま', romaji: 'ma' }, { char: 'み', romaji: 'mi' }, { char: 'む', romaji: 'mu' }, { char: 'め', romaji: 'me' }, { char: 'も', romaji: 'mo' }
+      ]},
+      { row: 'y', cells: [
+        { char: 'や', romaji: 'ya' }, null, { char: 'ゆ', romaji: 'yu' }, null, { char: 'よ', romaji: 'yo' }
+      ]},
+      { row: 'r', cells: [
+        { char: 'ら', romaji: 'ra' }, { char: 'り', romaji: 'ri' }, { char: 'る', romaji: 'ru' }, { char: 'れ', romaji: 're' }, { char: 'ろ', romaji: 'ro' }
+      ]},
+      { row: 'w', cells: [
+        { char: 'わ', romaji: 'wa' }, null, null, null, { char: 'を', romaji: 'wo' }
+      ]},
+      { row: 'ん', cells: [
+        { char: 'ん', romaji: 'n' }, null, null, null, null
+      ]}
+    ];
+
+    // Exact 46 Basic Gojuon Katakana
+    const KATAKANA_GRID = [
+      { row: 'a', cells: [
+        { char: 'ア', romaji: 'a' }, { char: 'イ', romaji: 'i' }, { char: 'ウ', romaji: 'u' }, { char: 'エ', romaji: 'e' }, { char: 'オ', romaji: 'o' }
+      ]},
+      { row: 'k', cells: [
+        { char: 'カ', romaji: 'ka' }, { char: 'キ', romaji: 'ki' }, { char: 'ク', romaji: 'ku' }, { char: 'ケ', romaji: 'ke' }, { char: 'コ', romaji: 'ko' }
+      ]},
+      { row: 's', cells: [
+        { char: 'サ', romaji: 'sa' }, { char: 'シ', romaji: 'shi' }, { char: 'ス', romaji: 'su' }, { char: 'セ', romaji: 'se' }, { char: 'ソ', romaji: 'so' }
+      ]},
+      { row: 't', cells: [
+        { char: 'タ', romaji: 'ta' }, { char: 'チ', romaji: 'chi' }, { char: 'ツ', romaji: 'tsu' }, { char: 'テ', romaji: 'te' }, { char: 'ト', romaji: 'to' }
+      ]},
+      { row: 'n', cells: [
+        { char: 'ナ', romaji: 'na' }, { char: 'ニ', romaji: 'ni' }, { char: 'ヌ', romaji: 'nu' }, { char: 'ネ', romaji: 'ne' }, { char: 'ノ', romaji: 'no' }
+      ]},
+      { row: 'h', cells: [
+        { char: 'ハ', romaji: 'ha' }, { char: 'ヒ', romaji: 'hi' }, { char: 'フ', romaji: 'fu' }, { char: 'ヘ', romaji: 'he' }, { char: 'ホ', romaji: 'ho' }
+      ]},
+      { row: 'm', cells: [
+        { char: 'マ', romaji: 'ma' }, { char: 'ミ', romaji: 'mi' }, { char: 'ム', romaji: 'mu' }, { char: 'メ', romaji: 'me' }, { char: 'モ', romaji: 'mo' }
+      ]},
+      { row: 'y', cells: [
+        { char: 'ヤ', romaji: 'ya' }, null, { char: 'ユ', romaji: 'yu' }, null, { char: 'ヨ', romaji: 'yo' }
+      ]},
+      { row: 'r', cells: [
+        { char: 'ラ', romaji: 'ra' }, { char: 'リ', romaji: 'ri' }, { char: 'ル', romaji: 'ru' }, { char: 'レ', romaji: 're' }, { char: 'ロ', romaji: 'ro' }
+      ]},
+      { row: 'w', cells: [
+        { char: 'ワ', romaji: 'wa' }, null, null, null, { char: 'ヲ', romaji: 'wo' }
+      ]},
+      { row: 'ン', cells: [
+        { char: 'ン', romaji: 'n' }, null, null, null, null
+      ]}
+    ];
+
+    const HIRAGANA_CHARS = HIRAGANA_GRID.flatMap(r => r.cells.filter(Boolean));
+    const KATAKANA_CHARS = KATAKANA_GRID.flatMap(r => r.cells.filter(Boolean));
+
+    // Starter N5 / N4 Kanji Deck (48 curated entries)
+    function createStarterKanji() {
+      return [
+        // N5 (30)
+        { id: 'k-n5-1', char: '日', level: 'N5', meaning: 'Day, Sun', onyomi: 'ニチ, ジツ', kunyomi: 'ひ, か', example: '日本 (にほん) — Japan', status: 'not_started' },
+        { id: 'k-n5-2', char: '月', level: 'N5', meaning: 'Month, Moon', onyomi: 'ゲツ, ガツ', kunyomi: 'つき', example: '月曜 (げつよう) — Monday', status: 'not_started' },
+        { id: 'k-n5-3', char: '火', level: 'N5', meaning: 'Fire', onyomi: 'カ', kunyomi: 'ひ', example: '火山 (かざん) — Volcano', status: 'not_started' },
+        { id: 'k-n5-4', char: '水', level: 'N5', meaning: 'Water', onyomi: 'スイ', kunyomi: 'みず', example: '水曜 (すいよう) — Wednesday', status: 'not_started' },
+        { id: 'k-n5-5', char: '木', level: 'N5', meaning: 'Tree, Wood', onyomi: 'モク, ボク', kunyomi: 'き', example: '木曜 (もくよう) — Thursday', status: 'not_started' },
+        { id: 'k-n5-6', char: '金', level: 'N5', meaning: 'Gold, Money', onyomi: 'キン, コン', kunyomi: 'かね', example: 'お金 (おかね) — Money', status: 'not_started' },
+        { id: 'k-n5-7', char: '土', level: 'N5', meaning: 'Earth, Soil', onyomi: 'ド, ト', kunyomi: 'つち', example: '土曜 (どよう) — Saturday', status: 'not_started' },
+        { id: 'k-n5-8', char: '人', level: 'N5', meaning: 'Person', onyomi: 'ジン, ニン', kunyomi: 'ひと', example: '一人 (ひとり) — One person', status: 'not_started' },
+        { id: 'k-n5-9', char: '一', level: 'N5', meaning: 'One', onyomi: 'イチ, イツ', kunyomi: 'ひと(つ)', example: '一つ (ひとつ) — One thing', status: 'not_started' },
+        { id: 'k-n5-10', char: '二', level: 'N5', meaning: 'Two', onyomi: 'ニ', kunyomi: 'ふた(つ)', example: '二月 (にがつ) — February', status: 'not_started' },
+        { id: 'k-n5-11', char: '三', level: 'N5', meaning: 'Three', onyomi: 'サン', kunyomi: 'みっ(つ)', example: '三日 (みっか) — 3rd day', status: 'not_started' },
+        { id: 'k-n5-12', char: '年', level: 'N5', meaning: 'Year', onyomi: 'ネン', kunyomi: 'とし', example: '今年 (ことし) — This year', status: 'not_started' },
+        { id: 'k-n5-13', char: '大', level: 'N5', meaning: 'Big, Large', onyomi: 'ダイ, タイ', kunyomi: 'おお(きい)', example: '大学 (だいがく) — University', status: 'not_started' },
+        { id: 'k-n5-14', char: '小', level: 'N5', meaning: 'Small, Little', onyomi: 'ショウ', kunyomi: 'ちい(さい)', example: '小学校 — Elementary school', status: 'not_started' },
+        { id: 'k-n5-15', char: '中', level: 'N5', meaning: 'Middle, Inside', onyomi: 'チュウ', kunyomi: 'なか', example: '中国 (ちゅうごく) — China', status: 'not_started' },
+        { id: 'k-n5-16', char: '山', level: 'N5', meaning: 'Mountain', onyomi: 'サン', kunyomi: 'やま', example: '富士山 (ふじさん) — Mt. Fuji', status: 'not_started' },
+        { id: 'k-n5-17', char: '川', level: 'N5', meaning: 'River', onyomi: 'セン', kunyomi: 'かわ', example: '川岸 (かわぎし) — Riverbank', status: 'not_started' },
+        { id: 'k-n5-18', char: '学', level: 'N5', meaning: 'Study, Learning', onyomi: 'ガク', kunyomi: 'まな(ぶ)', example: '学生 (がくせい) — Student', status: 'not_started' },
+        { id: 'k-n5-19', char: '生', level: 'N5', meaning: 'Life, Birth', onyomi: 'セイ, ショウ', kunyomi: 'い(きる), う(まれる)', example: '先生 (せんせい) — Teacher', status: 'not_started' },
+        { id: 'k-n5-20', char: '先', level: 'N5', meaning: 'Ahead, Previous', onyomi: 'セン', kunyomi: 'さき', example: '先週 (せんしゅう) — Last week', status: 'not_started' },
+        { id: 'k-n5-21', char: '本', level: 'N5', meaning: 'Book, Origin', onyomi: 'ホン', kunyomi: 'もと', example: '本屋 (ほんや) — Bookstore', status: 'not_started' },
+        { id: 'k-n5-22', char: '時', level: 'N5', meaning: 'Time, Hour', onyomi: 'ジ', kunyomi: 'とき', example: '時間 (じかん) — Time', status: 'not_started' },
+        { id: 'k-n5-23', char: '間', level: 'N5', meaning: 'Interval, Space', onyomi: 'カン, ケン', kunyomi: 'あいだ, ま', example: '人間 (にんげん) — Human', status: 'not_started' },
+        { id: 'k-n5-24', char: '行', level: 'N5', meaning: 'Go, Carry Out', onyomi: 'コウ, ギョウ', kunyomi: 'い(く)', example: '銀行 (ぎんこう) — Bank', status: 'not_started' },
+        { id: 'k-n5-25', char: '来', level: 'N5', meaning: 'Come, Next', onyomi: 'ライ', kunyomi: 'く(る)', example: '来週 (らいしゅう) — Next week', status: 'not_started' },
+        { id: 'k-n5-26', char: '見', level: 'N5', meaning: 'See, Look', onyomi: 'ケン', kunyomi: 'み(る)', example: '見学 (けんがく) — Study visit', status: 'not_started' },
+        { id: 'k-n5-27', char: '聞', level: 'N5', meaning: 'Hear, Ask', onyomi: 'ブン, モン', kunyomi: 'き(く)', example: '新聞 (しんぶん) — Newspaper', status: 'not_started' },
+        { id: 'k-n5-28', char: '食', level: 'N5', meaning: 'Eat, Food', onyomi: 'ショク', kunyomi: 'た(べる)', example: '食事 (しょくじ) — Meal', status: 'not_started' },
+        { id: 'k-n5-29', char: '語', level: 'N5', meaning: 'Language, Word', onyomi: 'ゴ', kunyomi: 'かた(る)', example: '日本語 (にほんご) — Japanese', status: 'not_started' },
+        { id: 'k-n5-30', char: '電', level: 'N5', meaning: 'Electricity', onyomi: 'デン', kunyomi: '—', example: '電車 (でんしゃ) — Train', status: 'not_started' },
+        // N4 (18)
+        { id: 'k-n4-1', char: '会', level: 'N4', meaning: 'Meet, Society', onyomi: 'カイ', kunyomi: 'あ(う)', example: '会社 (かいしゃ) — Company', status: 'not_started' },
+        { id: 'k-n4-2', char: '社', level: 'N4', meaning: 'Shrine, Firm', onyomi: 'シャ', kunyomi: 'やしろ', example: '社会 (しゃかい) — Society', status: 'not_started' },
+        { id: 'k-n4-3', char: '思', level: 'N4', meaning: 'Think, Feel', onyomi: 'シ', kunyomi: 'おも(う)', example: '思い出 (おもいで) — Memory', status: 'not_started' },
+        { id: 'k-n4-4', char: '知', level: 'N4', meaning: 'Know, Wisdom', onyomi: 'チ', kunyomi: 'し(る)', example: '知識 (ちしき) — Knowledge', status: 'not_started' },
+        { id: 'k-n4-5', char: '道', level: 'N4', meaning: 'Road, Way', onyomi: 'ドウ', kunyomi: 'みち', example: '道具 (どうぐ) — Tool', status: 'not_started' },
+        { id: 'k-n4-6', char: '強', level: 'N4', meaning: 'Strong', onyomi: 'キョウ, ゴウ', kunyomi: 'つよ(い)', example: '勉強 (べんきょう) — Study', status: 'not_started' },
+        { id: 'k-n4-7', char: '心', level: 'N4', meaning: 'Heart, Mind', onyomi: 'シン', kunyomi: 'こころ', example: '安心 (あんしん) — Relief', status: 'not_started' },
+        { id: 'k-n4-8', char: '力', level: 'N4', meaning: 'Power, Strength', onyomi: 'リョク, リキ', kunyomi: 'ちから', example: '努力 (どりょく) — Effort', status: 'not_started' },
+        { id: 'k-n4-9', char: '作', level: 'N4', meaning: 'Make, Create', onyomi: 'サク, サ', kunyomi: 'つく(る)', example: '作品 (さくひん) — Work/Piece', status: 'not_started' },
+        { id: 'k-n4-10', char: '仕', level: 'N4', meaning: 'Serve, Attend', onyomi: 'シ', kunyomi: 'つか(える)', example: '仕事 (しごと) — Work/Job', status: 'not_started' },
+        { id: 'k-n4-11', char: '事', level: 'N4', meaning: 'Matter, Thing', onyomi: 'ジ', kunyomi: 'こと', example: '大事 (だいじ) — Important', status: 'not_started' },
+        { id: 'k-n4-12', char: '始', level: 'N4', meaning: 'Begin, Start', onyomi: 'シ', kunyomi: 'はじ(める)', example: '開始 (かいし) — Start', status: 'not_started' },
+        { id: 'k-n4-13', char: '終', level: 'N4', meaning: 'End, Finish', onyomi: 'シュウ', kunyomi: 'お(わる)', example: '終了 (しゅうりょう) — End', status: 'not_started' },
+        { id: 'k-n4-14', char: '試', level: 'N4', meaning: 'Test, Try', onyomi: 'シ', kunyomi: 'ため(す)', example: '試験 (しけん) — Exam', status: 'not_started' },
+        { id: 'k-n4-15', char: '習', level: 'N4', meaning: 'Learn, Practice', onyomi: 'シュウ', kunyomi: 'なら(う)', example: '練習 (れんしゅう) — Practice', status: 'not_started' },
+        { id: 'k-n4-16', char: '旅', level: 'N4', meaning: 'Travel, Trip', onyomi: 'リョ', kunyomi: 'たび', example: '旅行 (りょこう) — Travel', status: 'not_started' },
+        { id: 'k-n4-17', char: '海', level: 'N4', meaning: 'Sea, Ocean', onyomi: 'カイ', kunyomi: 'うみ', example: '海外 (かいがい) — Overseas', status: 'not_started' },
+        { id: 'k-n4-18', char: '音', level: 'N4', meaning: 'Sound, Note', onyomi: 'オン, イン', kunyomi: 'おと, ね', example: '音楽 (おんがく) — Music', status: 'not_started' }
+      ];
+    }
+
+    // ==================== DATE UTILITIES (LOCAL TIMEZONE SAFE) ====================
+    function toISODate(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseISODate(str) {
+      const [y, m, d] = str.split('-').map(Number);
+      return new Date(y, (m || 1) - 1, d || 1);
+    }
+
+    function getTodayISO() {
+      return toISODate(new Date());
+    }
+
+    function addDaysISO(iso, delta) {
+      const dt = parseISODate(iso);
+      dt.setDate(dt.getDate() + delta);
+      return toISODate(dt);
+    }
+
+    function formatDisplayDate(iso, opts = { month: 'short', day: 'numeric', year: 'numeric' }) {
+      return parseISODate(iso).toLocaleDateString('en-US', opts);
+    }
+
+    function formatWeekday(iso, width = 'short') {
+      return parseISODate(iso).toLocaleDateString('en-US', { weekday: width });
+    }
+
+    function getLastNDates(n, endISO = getTodayISO()) {
+      const dates = [];
+      for (let i = n - 1; i >= 0; i--) {
+        dates.push(addDaysISO(endISO, -i));
+      }
+      return dates;
+    }
+
+    function getDaysInMonth(year, monthIndex) {
+      return new Date(year, monthIndex + 1, 0).getDate();
+    }
+
+    function clampYear(y) {
+      if (y < 2025) return 2025;
+      if (y > 2027) return 2027;
+      return y;
+    }
+
+    const MONTH_NAMES = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+
+    // ==================== SECURITY / FORMATTING HELPERS ====================
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function safeUrl(str) {
+      const trimmed = (str || '').trim();
+      try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+          return parsed.href;
+        }
+      } catch {
+        return null;
+      }
+      return null;
+    }
+
+    function extractFirstUrl(text) {
+      const match = String(text || '').match(/https?:\/\/[^\s)]+/i);
+      return match ? safeUrl(match[0]) : null;
+    }
+
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    // ==================== DEFAULT STATE & PERSISTENCE ====================
+    function createEmptyState() {
+      return {
+        logs: [],
+        dsa: {
+          leetcode: {},
+          codeforces: {}
+        },
+        jlpt: {
+          hiragana: {},
+          katakana: {},
+          kanji: createStarterKanji(),
+          practice: {
+            hiragana: {},
+            katakana: {}
+          }
+        },
+        weeklyPin: null,
+        updatedAt: Date.now()
+      };
+    }
+
+    function normalizeState(raw) {
+      const base = createEmptyState();
+      if (!raw || typeof raw !== 'object') return base;
+      base.logs = Array.isArray(raw.logs) ? raw.logs : [];
+      base.dsa = {
+        leetcode: raw.dsa && typeof raw.dsa.leetcode === 'object' && raw.dsa.leetcode ? raw.dsa.leetcode : {},
+        codeforces: raw.dsa && typeof raw.dsa.codeforces === 'object' && raw.dsa.codeforces ? raw.dsa.codeforces : {}
+      };
+      const jlptRaw = raw.jlpt && typeof raw.jlpt === 'object' ? raw.jlpt : {};
+      base.jlpt = {
+        hiragana: jlptRaw.hiragana && typeof jlptRaw.hiragana === 'object' ? jlptRaw.hiragana : {},
+        katakana: jlptRaw.katakana && typeof jlptRaw.katakana === 'object' ? jlptRaw.katakana : {},
+        kanji: Array.isArray(jlptRaw.kanji) ? jlptRaw.kanji : createStarterKanji(),
+        practice: {
+          hiragana: jlptRaw.practice && typeof jlptRaw.practice.hiragana === 'object' ? jlptRaw.practice.hiragana : {},
+          katakana: jlptRaw.practice && typeof jlptRaw.practice.katakana === 'object' ? jlptRaw.practice.katakana : {}
+        }
+      };
+      base.weeklyPin = raw.weeklyPin && typeof raw.weeklyPin === 'object' ? raw.weeklyPin : null;
+      base.updatedAt = typeof raw.updatedAt === 'number' ? raw.updatedAt : Date.now();
+      return base;
+    }
+
+    function loadLocalState() {
+      try {
+        const str = localStorage.getItem(STORAGE_KEYS.state);
+        if (!str) return createEmptyState();
+        return normalizeState(JSON.parse(str));
+      } catch {
+        return createEmptyState();
+      }
+    }
+
+    function saveLocalState() {
+      state.updatedAt = Date.now();
+      try {
+        localStorage.setItem(STORAGE_KEYS.state, JSON.stringify(state));
+      } catch (err) {
+        console.warn('localStorage save failed:', err);
+      }
+    }
+
+    // ==================== FIREBASE SYNC LAYER ====================
+    const syncManager = {
+      mode: 'local', // 'local' | 'connecting' | 'cloud' | 'error'
+      message: 'localStorage active',
+      db: null,
+      firestoreApi: null,
+      docRef: null,
+      syncTimer: null,
+      workspaceId: localStorage.getItem(STORAGE_KEYS.workspaceId) || 'default_workspace',
+
+      getActiveConfig() {
+        if (firebaseConfig && firebaseConfig.projectId) return firebaseConfig;
+        try {
+          const saved = localStorage.getItem(STORAGE_KEYS.fbConfig);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (parsed && parsed.projectId) return parsed;
+          }
+        } catch {
+          return null;
+        }
+        return null;
+      },
+
+      async init() {
+        const cfg = this.getActiveConfig();
+        if (!cfg) {
+          this.mode = 'local';
+          this.message = 'localStorage active';
+          updateSyncIndicators();
+          return;
+        }
+
+        this.mode = 'connecting';
+        this.message = 'Connecting Firestore...';
+        updateSyncIndicators();
+
+        try {
+          const appMod = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js');
+          const fsMod = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');
+          const appName = 'pulselog_app';
+          const existingApps = appMod.getApps ? appMod.getApps() : [];
+          const app = existingApps.find(a => a.name === appName) || appMod.initializeApp(cfg, appName);
+          const db = fsMod.getFirestore(app);
+          const docRef = fsMod.doc(db, 'pulselog_users', this.workspaceId);
+
+          this.db = db;
+          this.firestoreApi = fsMod;
+          this.docRef = docRef;
+
+          const snap = await fsMod.getDoc(docRef);
+          if (snap.exists()) {
+            const cloudData = normalizeState(snap.data());
+            if ((cloudData.updatedAt || 0) >= (state.updatedAt || 0)) {
+              state = cloudData;
+              saveLocalState();
+              renderAll();
+            } else {
+              await this.pushNow();
+            }
+          } else {
+            await this.pushNow();
+          }
+
+          this.mode = 'cloud';
+          this.message = `Firestore · ${this.workspaceId}`;
+          updateSyncIndicators();
+          showToast('Synced with Firebase Firestore', 'success');
+        } catch (err) {
+          console.warn('Firestore unavailable, falling back to Local Mode:', err);
+          this.mode = 'error';
+          this.message = 'Cloud failed · Local fallback';
+          updateSyncIndicators();
+          showToast('Firestore sync failed — using Local Mode', 'warning');
+        }
+      },
+
+      schedulePush() {
+        if (this.mode !== 'cloud' || !this.docRef || !this.firestoreApi) return;
+        clearTimeout(this.syncTimer);
+        this.syncTimer = setTimeout(() => {
+          this.pushNow();
+        }, 600);
+      },
+
+      async pushNow() {
+        if (!this.docRef || !this.firestoreApi) return;
+        try {
+          await this.firestoreApi.setDoc(this.docRef, state);
+          if (this.mode === 'error') {
+            this.mode = 'cloud';
+            this.message = `Firestore · ${this.workspaceId}`;
+            updateSyncIndicators();
+          }
+        } catch (err) {
+          console.warn('Firestore push failed:', err);
+          this.mode = 'error';
+          this.message = 'Sync paused · Saved locally';
+          updateSyncIndicators();
+        }
+      },
+
+      disconnect() {
+        localStorage.removeItem(STORAGE_KEYS.fbConfig);
+        this.db = null;
+        this.docRef = null;
+        this.firestoreApi = null;
+        this.mode = 'local';
+        this.message = 'localStorage active';
+        updateSyncIndicators();
+      }
+    };
+
+    function persistState() {
+      saveLocalState();
+      syncManager.schedulePush();
+    }
+
+    function updateSyncIndicators() {
+      const configs = {
+        local: { dot: 'bg-amber-400', label: 'Local Mode', short: 'Local', sub: 'localStorage active' },
+        connecting: { dot: 'bg-sky-400 animate-pulse', label: 'Connecting...', short: 'Sync...', sub: syncManager.message },
+        cloud: { dot: 'bg-emerald-400', label: 'Cloud Synced', short: 'Cloud', sub: syncManager.message },
+        error: { dot: 'bg-rose-400', label: 'Local Fallback', short: 'Offline', sub: syncManager.message }
+      };
+      const meta = configs[syncManager.mode] || configs.local;
+
+      const dd = document.getElementById('sync-dot-desktop');
+      const dl = document.getElementById('sync-label-desktop');
+      const ds = document.getElementById('sync-sub-desktop');
+      const md = document.getElementById('sync-dot-mobile');
+      const ml = document.getElementById('sync-label-mobile');
+
+      if (dd) dd.className = `w-2 h-2 rounded-full shrink-0 ${meta.dot}`;
+      if (dl) dl.textContent = meta.label;
+      if (ds) ds.textContent = meta.sub;
+      if (md) md.className = `w-1.5 h-1.5 rounded-full ${meta.dot}`;
+      if (ml) ml.textContent = meta.short;
+    }
+
+    // ==================== APPLICATION STATE & UI STATE ====================
+    let state = loadLocalState();
+
+    const ui = {
+      activeTab: 'dashboard',
+      dsaView: 'both', // 'leetcode' | 'codeforces' | 'both'
+      dsaYear: clampYear(new Date().getFullYear()),
+      jlptView: 'overview', // 'overview' | 'hiragana' | 'katakana' | 'kanji'
+      hiraganaFilter: 'all',
+      katakanaFilter: 'all',
+      kanjiLevel: 'all',
+      kanjiStatus: 'all',
+      kanjiSearch: '',
+      showRomaji: localStorage.getItem(STORAGE_KEYS.romaji) !== 'false',
+      editingLogId: null,
+      logDraftDate: getTodayISO(),
+      historySearch: '',
+      historyCategory: 'all',
+      historySort: 'desc',
+      spotlightToday: false
+    };
+
+    // ==================== TOAST NOTIFICATIONS ====================
+    function showToast(message, variant = 'success') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const styles = {
+        success: { border: 'border-emerald-500/35', icon: 'check-circle-2', iconColor: 'text-emerald-400', bar: 'bg-emerald-500' },
+        info: { border: 'border-sky-500/35', icon: 'info', iconColor: 'text-sky-400', bar: 'bg-sky-500' },
+        warning: { border: 'border-amber-500/35', icon: 'alert-triangle', iconColor: 'text-amber-400', bar: 'bg-amber-500' },
+        error: { border: 'border-rose-500/35', icon: 'x-circle', iconColor: 'text-rose-400', bar: 'bg-rose-500' }
+      };
+      const st = styles[variant] || styles.success;
+
+      const toast = document.createElement('div');
+      toast.className = `toast-enter pointer-events-auto relative overflow-hidden bg-[#14141a]/95 backdrop-blur-md border ${st.border} rounded-xl shadow-2xl px-3.5 py-3 flex items-start gap-2.5`;
+      toast.innerHTML = `
+        <span class="absolute left-0 top-0 bottom-0 w-0.5 ${st.bar}"></span>
+        <i data-lucide="${st.icon}" class="w-4 h-4 ${st.iconColor} shrink-0 mt-0.5"></i>
+        <p class="text-xs sm:text-[13px] text-zinc-100 leading-snug flex-1">${escapeHtml(message)}</p>
+        <button type="button" class="text-zinc-500 hover:text-zinc-300 transition shrink-0" aria-label="Dismiss">
+          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+        </button>
+      `;
+
+      const closeBtn = toast.querySelector('button');
+      const removeToast = () => {
+        toast.style.transition = 'opacity 0.18s ease, transform 0.18s ease';
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateX(14px)';
+        setTimeout(() => toast.remove(), 190);
+      };
+      closeBtn.addEventListener('click', removeToast);
+
+      container.appendChild(toast);
+      refreshIcons();
+
+      setTimeout(removeToast, 3400);
+    }
+
+    // ==================== CUSTOM MODAL SYSTEM ====================
+    let activeModalCleanup = null;
+
+    function openModal(html, { maxWidth = 'max-w-lg', onMount } = {}) {
+      const root = document.getElementById('modal-root');
+      if (!root) return;
+      if (activeModalCleanup) {
+        activeModalCleanup();
+        activeModalCleanup = null;
+      }
+
+      root.innerHTML = `
+        <div id="modal-backdrop" class="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div class="modal-enter relative w-full ${maxWidth} bg-[#111115] border border-zinc-800 rounded-2xl shadow-2xl overflow-hidden my-auto" role="dialog" aria-modal="true">
+            ${html}
+          </div>
+        </div>
+      `;
+      root.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+
+      const backdrop = document.getElementById('modal-backdrop');
+      const onBackdropClick = (e) => {
+        if (e.target === backdrop) closeModal();
+      };
+      const onKeyDown = (e) => {
+        if (e.key === 'Escape') closeModal();
+      };
+      backdrop.addEventListener('click', onBackdropClick);
+      document.addEventListener('keydown', onKeyDown);
+
+      activeModalCleanup = () => {
+        backdrop.removeEventListener('click', onBackdropClick);
+        document.removeEventListener('keydown', onKeyDown);
+      };
+
+      refreshIcons();
+      if (typeof onMount === 'function') onMount(root);
+    }
+
+    function closeModal() {
+      const root = document.getElementById('modal-root');
+      if (!root) return;
+      if (activeModalCleanup) {
+        activeModalCleanup();
+        activeModalCleanup = null;
+      }
+      root.classList.add('hidden');
+      root.innerHTML = '';
+      document.body.style.overflow = '';
+    }
+
+    function showConfirmModal({ title, description, confirmLabel = 'Confirm', cancelLabel = 'Cancel', destructive = false, onConfirm }) {
+      const btnCls = destructive
+        ? 'bg-rose-500 hover:bg-rose-400 text-white'
+        : 'bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold';
+      const iconBg = destructive
+        ? 'bg-rose-500/15 border-rose-500/25 text-rose-400'
+        : 'bg-amber-500/15 border-amber-500/25 text-amber-400';
+      const iconName = destructive ? 'trash-2' : 'alert-circle';
+
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-start gap-3.5">
+            <div class="w-10 h-10 rounded-xl border ${iconBg} flex items-center justify-center shrink-0">
+              <i data-lucide="${iconName}" class="w-5 h-5"></i>
+            </div>
+            <div class="min-w-0 flex-1">
+              <h3 class="text-base font-semibold text-white">${escapeHtml(title)}</h3>
+              <p class="text-sm text-zinc-400 mt-1.5 leading-relaxed">${escapeHtml(description)}</p>
+            </div>
+          </div>
+          <div class="flex items-center justify-end gap-2.5 mt-6">
+            <button id="confirm-cancel-btn" type="button" class="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-sm font-medium text-zinc-200 transition">
+              ${escapeHtml(cancelLabel)}
+            </button>
+            <button id="confirm-ok-btn" type="button" class="px-4 py-2 rounded-xl ${btnCls} text-sm font-medium transition">
+              ${escapeHtml(confirmLabel)}
+            </button>
+          </div>
+        </div>
+      `, {
+        maxWidth: 'max-w-md',
+        onMount(root) {
+          root.querySelector('#confirm-cancel-btn').addEventListener('click', closeModal);
+          root.querySelector('#confirm-ok-btn').addEventListener('click', () => {
+            closeModal();
+            if (typeof onConfirm === 'function') onConfirm();
+          });
+          root.querySelector('#confirm-ok-btn').focus();
+        }
+      });
+    }
+
+    // ==================== CORE METRICS COMPUTATIONS ====================
+    function countWins(log) {
+      if (!log || !Array.isArray(log.wins)) return 0;
+      return log.wins.filter(w => String(w || '').trim().length > 0).length;
+    }
+
+    function getSortedLogs(order = 'desc') {
+      return [...state.logs].sort((a, b) => {
+        if (a.date !== b.date) return order === 'desc' ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date);
+        return order === 'desc' ? (b.updatedAt || 0) - (a.updatedAt || 0) : (a.updatedAt || 0) - (b.updatedAt || 0);
+      });
+    }
+
+    function getDailyLogMetrics() {
+      const todayISO = getTodayISO();
+      const loggedDates = new Set(state.logs.map(l => l.date));
+
+      // Daily Streak: consecutive days ending today (or yesterday if today hasn't been logged yet)
+      let streak = 0;
+      let cursor = loggedDates.has(todayISO) ? todayISO : addDaysISO(todayISO, -1);
+      if (loggedDates.has(cursor)) {
+        while (loggedDates.has(cursor)) {
+          streak++;
+          cursor = addDaysISO(cursor, -1);
+        }
+      }
+
+      const totalWins = state.logs.reduce((acc, log) => acc + countWins(log), 0);
+      const focusLogs = state.logs.filter(l => typeof l.focus === 'number' && l.focus >= 1 && l.focus <= 5);
+      const avgFocus = focusLogs.length > 0
+        ? focusLogs.reduce((acc, l) => acc + l.focus, 0) / focusLogs.length
+        : 0;
+
+      const last7 = getLastNDates(7, todayISO);
+      const logsThisWeekCount = last7.filter(d => loggedDates.has(d)).length;
+
+      const sorted = getSortedLogs('desc');
+      const latestWithPriority = sorted.find(l => (l.tomorrowPriority || '').trim().length > 0) || null;
+
+      return {
+        streak,
+        totalWins,
+        avgFocus,
+        logsThisWeekCount,
+        loggedDates,
+        last7,
+        recentLogs: sorted.slice(0, 5),
+        latestWithPriority,
+        totalLogs: state.logs.length
+      };
+    }
+
+    /**
+     * Strict DSA Streak-Break Logic:
+     * - If `0` questions are solved on ANY day (logged 0 or blank), that platform's
+     *   streak strictly resets to `0`.
+     * - Current Streak counts backwards from today (for current year) or Dec 31 (past year)
+     *   and strictly stops at the first day with 0 solved.
+     * - Also computes `yesterdayStreak` so if today is unlogged (undefined) while yesterday > 0,
+     *   we can surface a crisp "Log today to keep your streak alive" hint.
+     */
+    function computePlatformStats(platform, year) {
+      const map = state.dsa[platform] || {};
+      const todayISO = getTodayISO();
+      const currentYear = new Date().getFullYear();
+
+      const startISO = `${year}-01-01`;
+      const endISO = `${year}-12-31`;
+
+      let totalSolved = 0;
+      let daysGoalMet = 0;
+      let longestStreak = 0;
+      let running = 0;
+
+      // Scan the full selected calendar year
+      let d = startISO;
+      while (d <= endISO) {
+        const entry = map[d];
+        const count = entry && typeof entry.count === 'number' ? Math.max(0, entry.count) : 0;
+        totalSolved += count;
+        if (count >= 2) daysGoalMet++;
+        if (count >= 1) {
+          running++;
+          if (running > longestStreak) longestStreak = running;
+        } else {
+          running = 0;
+        }
+        d = addDaysISO(d, 1);
+      }
+
+      // Strict current streak
+      let refISO = todayISO;
+      if (year < currentYear) refISO = `${year}-12-31`;
+      if (year > currentYear) refISO = null;
+
+      let currentStreak = 0;
+      let yesterdayStreak = 0;
+      const refEntry = refISO ? map[refISO] : null;
+      const refIsExplicitZero = refEntry && refEntry.count === 0;
+      const refIsUnlogged = refISO && refEntry === undefined;
+
+      if (refISO) {
+        let cur = refISO;
+        while (true) {
+          const cnt = map[cur] && typeof map[cur].count === 'number' ? map[cur].count : 0;
+          if (cnt >= 1) {
+            currentStreak++;
+            cur = addDaysISO(cur, -1);
+          } else {
+            break;
+          }
+        }
+
+        if (refISO === todayISO && currentStreak === 0 && refIsUnlogged) {
+          let y = addDaysISO(todayISO, -1);
+          while (true) {
+            const cnt = map[y] && typeof map[y].count === 'number' ? map[y].count : 0;
+            if (cnt >= 1) {
+              yesterdayStreak++;
+              y = addDaysISO(y, -1);
+            } else {
+              break;
+            }
+          }
+        }
+      }
+
+      return {
+        totalSolved,
+        daysGoalMet,
+        longestStreak,
+        currentStreak,
+        yesterdayStreak,
+        refIsExplicitZero,
+        refIsUnlogged
+      };
+    }
+
+    function computeCombinedDSAStats(year) {
+      const lc = state.dsa.leetcode || {};
+      const cf = state.dsa.codeforces || {};
+      const todayISO = getTodayISO();
+      const currentYear = new Date().getFullYear();
+
+      const getCombined = (iso) => {
+        const l = lc[iso] && typeof lc[iso].count === 'number' ? Math.max(0, lc[iso].count) : 0;
+        const c = cf[iso] && typeof cf[iso].count === 'number' ? Math.max(0, cf[iso].count) : 0;
+        return l + c;
+      };
+
+      let refISO = todayISO;
+      if (year < currentYear) refISO = `${year}-12-31`;
+      if (year > currentYear) refISO = null;
+
+      let currentStreak = 0;
+      let yesterdayStreak = 0;
+
+      if (refISO) {
+        let cur = refISO;
+        while (getCombined(cur) >= 1) {
+          currentStreak++;
+          cur = addDaysISO(cur, -1);
+        }
+        const todayUnlogged = refISO === todayISO && lc[todayISO] === undefined && cf[todayISO] === undefined;
+        if (currentStreak === 0 && todayUnlogged) {
+          let y = addDaysISO(todayISO, -1);
+          while (getCombined(y) >= 1) {
+            yesterdayStreak++;
+            y = addDaysISO(y, -1);
+          }
+        }
+      }
+
+      let totalSolvedYear = 0;
+      let longestYear = 0;
+      let run = 0;
+      let d = `${year}-01-01`;
+      const end = `${year}-12-31`;
+      while (d <= end) {
+        const cnt = getCombined(d);
+        totalSolvedYear += cnt;
+        if (cnt >= 1) {
+          run++;
+          if (run > longestYear) longestYear = run;
+        } else {
+          run = 0;
+        }
+        d = addDaysISO(d, 1);
+      }
+
+      return { currentStreak, yesterdayStreak, totalSolvedYear, longestYear };
+    }
+
+    function computeJLPTStats() {
+      const hStatuses = HIRAGANA_CHARS.map(c => state.jlpt.hiragana[c.char] || 'not_started');
+      const hMastered = hStatuses.filter(s => s === 'mastered').length;
+      const hLearning = hStatuses.filter(s => s === 'learning').length;
+      const hPct = Math.round((hMastered / HIRAGANA_CHARS.length) * 100);
+
+      const kStatuses = KATAKANA_CHARS.map(c => state.jlpt.katakana[c.char] || 'not_started');
+      const kMastered = kStatuses.filter(s => s === 'mastered').length;
+      const kLearning = kStatuses.filter(s => s === 'learning').length;
+      const kPct = Math.round((kMastered / KATAKANA_CHARS.length) * 100);
+
+      const kanjiList = state.jlpt.kanji || [];
+      const kanjiMastered = kanjiList.filter(k => k.status === 'mastered').length;
+      const kanjiLearning = kanjiList.filter(k => k.status === 'learning').length;
+      const kanjiPct = kanjiList.length > 0 ? Math.round((kanjiMastered / kanjiList.length) * 100) : 0;
+
+      const today = getTodayISO();
+      const hTodayPractice = (state.jlpt.practice.hiragana && state.jlpt.practice.hiragana[today]) || 0;
+      const kTodayPractice = (state.jlpt.practice.katakana && state.jlpt.practice.katakana[today]) || 0;
+
+      return {
+        hMastered, hLearning, hTotal: HIRAGANA_CHARS.length, hPct, hTodayPractice,
+        kMastered, kLearning, kTotal: KATAKANA_CHARS.length, kPct, kTodayPractice,
+        kanjiMastered, kanjiLearning, kanjiTotal: kanjiList.length, kanjiPct
+      };
+    }
+
+    // ==================== NAVIGATION & SHELL RENDER ====================
+    function renderNavigation() {
+      const logMetrics = getDailyLogMetrics();
+      const dsaCombined = computeCombinedDSAStats(clampYear(new Date().getFullYear()));
+      const jlptStats = computeJLPTStats();
+
+      const badges = {
+        dashboard: logMetrics.streak > 0 ? `${logMetrics.streak}d` : null,
+        dsa: dsaCombined.currentStreak > 0 ? `${dsaCombined.currentStreak}d` : null,
+        jlpt: `${jlptStats.kanjiMastered}/${jlptStats.kanjiTotal}`,
+        log: logMetrics.loggedDates.has(getTodayISO()) ? '✓' : null,
+        history: logMetrics.totalLogs > 0 ? `${logMetrics.totalLogs}` : null,
+        review: `${logMetrics.logsThisWeekCount}/7`
+      };
+
+      const desktopNav = document.getElementById('desktop-nav');
+      if (desktopNav) {
+        desktopNav.innerHTML = TABS.map(tab => {
+          const active = ui.activeTab === tab.id;
+          const badge = badges[tab.id];
+          return `
+            <button type="button" data-nav-tab="${tab.id}"
+              class="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition group ${
+                active
+                  ? 'bg-zinc-800/90 text-white border border-zinc-700/80 shadow-sm'
+                  : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900/80 border border-transparent'
+              }">
+              <span class="flex items-center gap-2.5 min-w-0">
+                <i data-lucide="${tab.icon}" class="w-4 h-4 shrink-0 ${active ? 'text-emerald-400' : 'text-zinc-500 group-hover:text-zinc-300'}"></i>
+                <span class="truncate">${escapeHtml(tab.label)}</span>
+              </span>
+              ${badge ? `
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded-md tabular-nums ${
+                  active
+                    ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25'
+                    : 'bg-zinc-900 text-zinc-500 border border-zinc-800'
+                }">${escapeHtml(badge)}</span>
+              ` : ''}
+            </button>
+          `;
+        }).join('');
+      }
+
+      const mobileNav = document.getElementById('mobile-nav');
+      if (mobileNav) {
+        mobileNav.innerHTML = `
+          <div class="grid grid-cols-6 gap-0.5 px-1.5 pt-1.5">
+            ${TABS.map(tab => {
+              const active = ui.activeTab === tab.id;
+              return `
+                <button type="button" data-nav-tab="${tab.id}"
+                  class="flex flex-col items-center justify-center gap-1 py-1.5 rounded-lg transition ${
+                    active ? 'text-emerald-400 bg-emerald-500/10' : 'text-zinc-500 hover:text-zinc-300'
+                  }">
+                  <i data-lucide="${tab.icon}" class="w-[18px] h-[18px]"></i>
+                  <span class="text-[10px] font-medium leading-none tracking-tight">${escapeHtml(tab.mobileLabel)}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      const mobSubtitle = document.getElementById('mobile-header-subtitle');
+      if (mobSubtitle) {
+        const cur = TABS.find(t => t.id === ui.activeTab);
+        mobSubtitle.textContent = cur ? cur.label : 'Dashboard';
+      }
+
+      const sidebarDate = document.getElementById('sidebar-today-date');
+      if (sidebarDate) {
+        sidebarDate.textContent = formatDisplayDate(getTodayISO(), { weekday: 'short', month: 'short', day: 'numeric' });
+      }
+
+      document.querySelectorAll('[data-nav-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.navTab;
+          if (target === 'log' && ui.activeTab !== 'log' && !ui.editingLogId) {
+            ui.logDraftDate = getTodayISO();
+          }
+          switchTab(target);
+        });
+      });
+    }
+
+    function switchTab(tabId) {
+      ui.activeTab = tabId;
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // ==================== TAB 1: DASHBOARD ====================
+    function renderDashboard(container) {
+      const m = getDailyLogMetrics();
+      const todayISO = getTodayISO();
+      const dsaTodayYear = clampYear(new Date().getFullYear());
+      const lcStats = computePlatformStats('leetcode', dsaTodayYear);
+      const cfStats = computePlatformStats('codeforces', dsaTodayYear);
+      const jlpt = computeJLPTStats();
+      const todayLogged = m.loggedDates.has(todayISO);
+
+      const last7Dots = m.last7.map(d => {
+        const has = m.loggedDates.has(d);
+        const dayLetter = formatWeekday(d, 'narrow');
+        return `<span title="${d}: ${has ? 'Logged' : 'Missed'}" class="flex-1 h-1.5 rounded-full ${has ? 'bg-emerald-400' : 'bg-zinc-800'}"></span>`;
+      }).join('');
+
+      container.innerHTML = `
+        <section class="panel-enter space-y-6">
+          <!-- Header -->
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <p class="text-xs font-mono text-emerald-400 uppercase tracking-wider mb-1">Command Center</p>
+              <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight text-white">Welcome back to PulseLog</h2>
+              <p class="text-sm font-mono text-zinc-500 mt-1">${escapeHtml(formatDisplayDate(todayISO, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }))}</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              ${m.totalLogs === 0 ? `
+                <button id="btn-load-sample-logs" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs sm:text-sm font-medium text-zinc-200 transition">
+                  <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
+                  Load Sample Logs
+                </button>
+              ` : ''}
+              <button id="btn-dash-log-today" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs sm:text-sm font-semibold transition">
+                <i data-lucide="${todayLogged ? 'edit-3' : 'plus'}" class="w-4 h-4"></i>
+                ${todayLogged ? "Edit Today's Log" : 'Log Today'}
+              </button>
+            </div>
+          </div>
+
+          <!-- 4 Primary KPI Cards -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="card p-4 sm:p-5 flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-zinc-400">Daily Streak</span>
+                <span class="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
+                  <i data-lucide="flame" class="w-3.5 h-3.5 text-emerald-400"></i>
+                </span>
+              </div>
+              <div class="mt-3 flex items-baseline gap-1.5">
+                <span class="text-2xl sm:text-3xl font-mono font-bold text-white tabular-nums">${m.streak}</span>
+                <span class="text-xs font-mono text-zinc-500">${m.streak === 1 ? 'day' : 'days'}</span>
+              </div>
+              <p class="text-[11px] text-zinc-500 mt-1.5">${todayLogged ? 'Checked in today' : (m.streak > 0 ? 'Log today to extend' : 'Start your streak today')}</p>
+            </div>
+
+            <div class="card p-4 sm:p-5 flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-zinc-400">Total Wins</span>
+                <span class="w-7 h-7 rounded-lg bg-violet-500/10 border border-violet-500/20 flex items-center justify-center">
+                  <i data-lucide="award" class="w-3.5 h-3.5 text-violet-400"></i>
+                </span>
+              </div>
+              <div class="mt-3 flex items-baseline gap-1.5">
+                <span class="text-2xl sm:text-3xl font-mono font-bold text-white tabular-nums">${m.totalWins}</span>
+                <span class="text-xs font-mono text-zinc-500">wins</span>
+              </div>
+              <p class="text-[11px] text-zinc-500 mt-1.5 font-mono tabular-nums">${m.totalLogs} ${m.totalLogs === 1 ? 'check-in' : 'check-ins'} logged</p>
+            </div>
+
+            <div class="card p-4 sm:p-5 flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-zinc-400">Average Focus</span>
+                <span class="w-7 h-7 rounded-lg bg-sky-500/10 border border-sky-500/20 flex items-center justify-center">
+                  <i data-lucide="zap" class="w-3.5 h-3.5 text-sky-400"></i>
+                </span>
+              </div>
+              <div class="mt-3 flex items-baseline gap-1.5">
+                <span class="text-2xl sm:text-3xl font-mono font-bold text-white tabular-nums">${m.totalLogs > 0 ? m.avgFocus.toFixed(1) : '—'}</span>
+                <span class="text-xs font-mono text-zinc-500">/ 5.0</span>
+              </div>
+              <div class="flex items-center gap-1 mt-2">
+                ${[1, 2, 3, 4, 5].map(n => `
+                  <span class="flex-1 h-1.5 rounded-full ${m.avgFocus >= n - 0.25 ? 'bg-sky-400' : 'bg-zinc-800'}"></span>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="card p-4 sm:p-5 flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-zinc-400">Logs This Week</span>
+                <span class="w-7 h-7 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
+                  <i data-lucide="calendar-days" class="w-3.5 h-3.5 text-amber-400"></i>
+                </span>
+              </div>
+              <div class="mt-3 flex items-baseline gap-1.5">
+                <span class="text-2xl sm:text-3xl font-mono font-bold text-white tabular-nums">${m.logsThisWeekCount}/7</span>
+                <span class="text-xs font-mono text-zinc-500">${Math.round((m.logsThisWeekCount / 7) * 100)}%</span>
+              </div>
+              <div class="flex items-center gap-1 mt-2">${last7Dots}</div>
+            </div>
+          </div>
+
+          <!-- Highlight Cards: Pinned #1 Win of the Week & Tomorrow's #1 Priority -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <!-- Pinned #1 Win of the Week -->
+            <div class="card p-5 relative overflow-hidden">
+              <div class="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-amber-400/60 to-transparent"></div>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2">
+                  <span class="w-7 h-7 rounded-lg bg-amber-500/15 border border-amber-500/25 flex items-center justify-center">
+                    <i data-lucide="trophy" class="w-3.5 h-3.5 text-amber-400"></i>
+                  </span>
+                  <h3 class="text-xs font-mono uppercase tracking-wider text-amber-300">#1 Win of the Week</h3>
+                </div>
+                <button type="button" data-goto-tab="review" class="text-[11px] font-mono text-zinc-400 hover:text-white transition inline-flex items-center gap-1">
+                  ${state.weeklyPin ? 'Edit Pin' : 'Pin Win'}
+                  <i data-lucide="arrow-up-right" class="w-3 h-3"></i>
+                </button>
+              </div>
+              ${state.weeklyPin && state.weeklyPin.title ? `
+                <p class="text-base sm:text-lg font-semibold text-white leading-snug">${escapeHtml(state.weeklyPin.title)}</p>
+                ${state.weeklyPin.note ? `<p class="text-sm text-zinc-400 mt-1.5 leading-relaxed">${escapeHtml(state.weeklyPin.note)}</p>` : ''}
+                <div class="flex flex-wrap items-center gap-2 mt-3.5">
+                  ${state.weeklyPin.category && CATEGORY_MAP[state.weeklyPin.category] ? `
+                    <span class="text-[11px] px-2 py-0.5 rounded-md border ${CATEGORY_MAP[state.weeklyPin.category].badge}">${escapeHtml(state.weeklyPin.category)}</span>
+                  ` : ''}
+                  ${state.weeklyPin.weekLabel ? `<span class="text-[11px] font-mono text-zinc-500">${escapeHtml(state.weeklyPin.weekLabel)}</span>` : ''}
+                </div>
+              ` : `
+                <p class="text-sm text-zinc-400 leading-relaxed">No weekly achievement pinned yet. Head to <span class="text-zinc-200 font-medium">Weekly Review</span> to lock in your biggest win from the past 7 days.</p>
+              `}
+            </div>
+
+            <!-- Tomorrow's #1 Priority -->
+            <div class="card p-5 relative overflow-hidden">
+              <div class="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-emerald-400/60 to-transparent"></div>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2">
+                  <span class="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center">
+                    <i data-lucide="target" class="w-3.5 h-3.5 text-emerald-400"></i>
+                  </span>
+                  <h3 class="text-xs font-mono uppercase tracking-wider text-emerald-300">Tomorrow's #1 Priority</h3>
+                </div>
+                ${m.latestWithPriority ? `
+                  <span class="text-[11px] font-mono text-zinc-500">From ${escapeHtml(formatDisplayDate(m.latestWithPriority.date, { month: 'short', day: 'numeric' }))}</span>
+                ` : ''}
+              </div>
+              ${m.latestWithPriority ? `
+                <p class="text-base sm:text-lg font-semibold text-white leading-snug">${escapeHtml(m.latestWithPriority.tomorrowPriority)}</p>
+                <div class="flex items-center justify-between gap-2 mt-3.5">
+                  <span class="text-[11px] px-2 py-0.5 rounded-md border ${CATEGORY_MAP[m.latestWithPriority.category]?.badge || 'bg-zinc-800 text-zinc-300 border-zinc-700'}">
+                    ${escapeHtml(m.latestWithPriority.category)}
+                  </span>
+                  <button type="button" data-edit-log="${escapeHtml(m.latestWithPriority.id)}" class="text-[11px] font-mono text-zinc-400 hover:text-white transition inline-flex items-center gap-1">
+                    Update
+                    <i data-lucide="arrow-up-right" class="w-3 h-3"></i>
+                  </button>
+                </div>
+              ` : `
+                <p class="text-sm text-zinc-400 leading-relaxed">Define your next high-leverage target when you complete your nightly check-in so tomorrow starts with clarity.</p>
+              `}
+            </div>
+          </div>
+
+          <!-- Cross-Module Live Pulse Strip -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+            <button type="button" data-goto-tab="dsa" class="card p-4 text-left hover:border-emerald-500/40 transition group">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-mono uppercase tracking-wider text-emerald-400">LeetCode · ${dsaTodayYear}</span>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-zinc-600 group-hover:text-emerald-400 transition"></i>
+              </div>
+              <div class="flex items-baseline gap-3 mt-2">
+                <span class="text-xl font-mono font-bold text-white tabular-nums">${lcStats.currentStreak}d</span>
+                <span class="text-xs font-mono text-zinc-500 tabular-nums">${lcStats.totalSolved} solved · ${lcStats.daysGoalMet} goals met</span>
+              </div>
+            </button>
+
+            <button type="button" data-goto-tab="dsa" data-dsa-shortcut="codeforces" class="card p-4 text-left hover:border-sky-500/40 transition group">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-mono uppercase tracking-wider text-sky-400">Codeforces · ${dsaTodayYear}</span>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-zinc-600 group-hover:text-sky-400 transition"></i>
+              </div>
+              <div class="flex items-baseline gap-3 mt-2">
+                <span class="text-xl font-mono font-bold text-white tabular-nums">${cfStats.currentStreak}d</span>
+                <span class="text-xs font-mono text-zinc-500 tabular-nums">${cfStats.totalSolved} solved · ${cfStats.daysGoalMet} goals met</span>
+              </div>
+            </button>
+
+            <button type="button" data-goto-tab="jlpt" class="card p-4 text-left hover:border-rose-500/40 transition group">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-mono uppercase tracking-wider text-rose-400">JLPT Study</span>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-zinc-600 group-hover:text-rose-400 transition"></i>
+              </div>
+              <div class="flex items-baseline gap-3 mt-2 font-mono text-xs text-zinc-400 tabular-nums">
+                <span class="text-violet-300 font-semibold">${jlpt.hPct}% あ</span>
+                <span class="text-amber-300 font-semibold">${jlpt.kPct}% ア</span>
+                <span class="text-rose-300 font-semibold">${jlpt.kanjiMastered}/${jlpt.kanjiTotal} 漢</span>
+              </div>
+            </button>
+          </div>
+
+          <!-- Recent Check-ins Feed -->
+          <div class="card p-5">
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <div class="flex items-center gap-2">
+                <i data-lucide="list-checks" class="w-4 h-4 text-zinc-400"></i>
+                <h3 class="text-sm font-semibold text-white">Recent Check-ins</h3>
+              </div>
+              ${m.totalLogs > 0 ? `
+                <button type="button" data-goto-tab="history" class="text-xs font-mono text-zinc-400 hover:text-white transition inline-flex items-center gap-1">
+                  View All (${m.totalLogs})
+                  <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                </button>
+              ` : ''}
+            </div>
+
+            ${m.recentLogs.length === 0 ? `
+              <div class="py-10 px-4 text-center border border-dashed border-zinc-800 rounded-xl bg-zinc-950/40">
+                <div class="w-11 h-11 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mx-auto mb-3">
+                  <i data-lucide="sparkles" class="w-5 h-5 text-zinc-400"></i>
+                </div>
+                <h4 class="text-sm font-semibold text-white">No check-ins logged yet</h4>
+                <p class="text-xs text-zinc-400 mt-1 max-w-sm mx-auto">Log your first nightly reflection or load realistic sample logs to see PulseLog in full motion.</p>
+                <div class="flex flex-wrap items-center justify-center gap-2.5 mt-4">
+                  <button id="btn-empty-load-samples" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-semibold transition">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                    Load Sample Logs
+                  </button>
+                  <button type="button" data-goto-tab="log" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs font-medium transition">
+                    <i data-lucide="pen-line" class="w-3.5 h-3.5"></i>
+                    Write First Check-in
+                  </button>
+                </div>
+              </div>
+            ` : `
+              <div class="divide-y divide-zinc-800/80">
+                ${m.recentLogs.map(log => {
+                  const cat = CATEGORY_MAP[log.category] || CATEGORIES[0];
+                  const firstWin = (log.wins || []).find(w => String(w || '').trim().length > 0) || 'No win listed';
+                  const focus = FOCUS_META[log.focus] || FOCUS_META[3];
+                  return `
+                    <button type="button" data-edit-log="${escapeHtml(log.id)}" class="w-full py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-left hover:bg-zinc-900/40 -mx-2 px-2 rounded-xl transition group">
+                      <div class="flex items-start gap-3 min-w-0">
+                        <span class="font-mono text-xs text-zinc-400 shrink-0 pt-0.5 tabular-nums w-20">${escapeHtml(formatDisplayDate(log.date, { month: 'short', day: 'numeric' }))}</span>
+                        <div class="min-w-0">
+                          <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-[10px] font-medium px-2 py-0.5 rounded-md border ${cat.badge}">${escapeHtml(log.category)}</span>
+                            <span class="text-[10px] font-mono text-zinc-500 tabular-nums">${countWins(log)} wins</span>
+                          </div>
+                          <p class="text-sm text-zinc-200 group-hover:text-white mt-1 truncate">${escapeHtml(firstWin)}</p>
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-2.5 pl-[92px] sm:pl-0 shrink-0">
+                        <span class="text-[11px] font-mono px-2 py-0.5 rounded-md border ${focus.color} tabular-nums">Focus ${log.focus}/5</span>
+                        <i data-lucide="chevron-right" class="w-4 h-4 text-zinc-600 group-hover:text-zinc-300 transition"></i>
+                      </div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </div>
+        </section>
+      `;
+
+      const bindSampleBtn = (id) => {
+        const el = container.querySelector(id);
+        if (el) el.addEventListener('click', loadSampleLogs);
+      };
+      bindSampleBtn('#btn-load-sample-logs');
+      bindSampleBtn('#btn-empty-load-samples');
+
+      container.querySelector('#btn-dash-log-today')?.addEventListener('click', () => {
+        const existing = state.logs.find(l => l.date === getTodayISO());
+        if (existing) {
+          startEditLog(existing.id);
+        } else {
+          ui.editingLogId = null;
+          ui.logDraftDate = getTodayISO();
+          switchTab('log');
+        }
+      });
+
+      container.querySelectorAll('[data-goto-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (btn.dataset.dsaShortcut) {
+            ui.dsaView = btn.dataset.dsaShortcut;
+          }
+          switchTab(btn.dataset.gotoTab);
+        });
+      });
+
+      container.querySelectorAll('[data-edit-log]').forEach(btn => {
+        btn.addEventListener('click', () => startEditLog(btn.dataset.editLog));
+      });
+    }
+
+    // ==================== TAB 2: DSA TRACKER ====================
+    function getCalCellStyle(platform, count, hasExplicitEntry) {
+      const isLC = platform === 'leetcode';
+      if (!hasExplicitEntry) {
+        return 'bg-zinc-900/70 border-zinc-800/70 text-zinc-500 hover:border-zinc-600 hover:text-zinc-300';
+      }
+      if (count === 0) {
+        return 'bg-zinc-950 border-rose-900/60 text-zinc-500 hover:border-rose-500/60';
+      }
+      if (count === 1) {
+        return isLC
+          ? 'bg-emerald-950/90 border-emerald-800/70 text-emerald-300 hover:border-emerald-500'
+          : 'bg-sky-950/90 border-sky-800/70 text-sky-300 hover:border-sky-500';
+      }
+      if (count === 2) {
+        return isLC
+          ? 'bg-emerald-600/35 border-emerald-500/75 text-emerald-100 font-medium hover:border-emerald-300'
+          : 'bg-sky-600/35 border-sky-500/75 text-sky-100 font-medium hover:border-sky-300';
+      }
+      if (count === 3) {
+        return isLC
+          ? 'bg-emerald-500/65 border-emerald-400 text-white font-semibold hover:border-emerald-200'
+          : 'bg-sky-500/65 border-sky-400 text-white font-semibold hover:border-sky-200';
+      }
+      return isLC
+        ? 'bg-emerald-400 border-emerald-200 text-zinc-950 font-bold hover:brightness-110'
+        : 'bg-sky-400 border-sky-200 text-zinc-950 font-bold hover:brightness-110';
+    }
+
+    function renderPlatformCalendarSection(platform, year, stats) {
+      const isLC = platform === 'leetcode';
+      const title = isLC ? 'LeetCode' : 'Codeforces';
+      const accentText = isLC ? 'text-emerald-400' : 'text-sky-400';
+      const accentBorder = isLC ? 'border-emerald-500/25' : 'border-sky-500/25';
+      const accentBg = isLC ? 'bg-emerald-500/10' : 'bg-sky-500/10';
+      const todayISO = getTodayISO();
+      const map = state.dsa[platform] || {};
+
+      const streakHint = stats.currentStreak === 0 && stats.yesterdayStreak > 0 && stats.refIsUnlogged
+        ? `<p class="text-[11px] font-mono text-amber-400/90 mt-1">Strict 0 today · Yesterday hit ${stats.yesterdayStreak}d</p>`
+        : stats.refIsExplicitZero
+          ? `<p class="text-[11px] font-mono text-rose-400/90 mt-1">Reset to 0 (0 solved today)</p>`
+          : `<p class="text-[11px] text-zinc-500 mt-1">Daily goal: 2+ questions</p>`;
+
+      const monthsHtml = MONTH_NAMES.map((mName, mIdx) => {
+        const daysInMonth = getDaysInMonth(year, mIdx);
+        const firstWeekday = new Date(year, mIdx, 1).getDay();
+        let monthSolved = 0;
+        let monthGoalDays = 0;
+
+        const cells = [];
+        for (let i = 0; i < firstWeekday; i++) {
+          cells.push(`<div class="aspect-square"></div>`);
+        }
+        for (let day = 1; day <= daysInMonth; day++) {
+          const iso = `${year}-${String(mIdx + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+          const entry = map[iso];
+          const hasEntry = entry !== undefined && entry !== null;
+          const count = hasEntry && typeof entry.count === 'number' ? entry.count : 0;
+          monthSolved += count;
+          if (count >= 2) monthGoalDays++;
+
+          const isToday = iso === todayISO;
+          const cls = getCalCellStyle(platform, count, hasEntry);
+          const goalText = count >= 2 ? ' · Goal met' : count === 1 ? ' · Below goal' : hasEntry ? ' · Streak reset' : '';
+          const problemPreview = hasEntry && entry.problems ? `\n${entry.problems.slice(0, 80)}` : '';
+          const tooltip = `${title} · ${iso}: ${hasEntry ? `${count} solved` : 'Not logged'}${goalText}${problemPreview}`;
+
+          cells.push(`
+            <button type="button"
+              data-dsa-day="${iso}"
+              data-dsa-platform="${platform}"
+              ${isToday ? `data-today-cell="${platform}"` : ''}
+              title="${escapeHtml(tooltip)}"
+              class="cal-day relative aspect-square rounded-[6px] border text-[10px] font-mono tabular-nums flex items-center justify-center ${cls} ${
+                isToday ? 'ring-2 ring-white/85 ring-offset-1 ring-offset-[#111115]' : ''
+              } ${isToday && ui.spotlightToday ? 'today-spotlight' : ''}">
+              ${day}
+              ${hasEntry && count === 0 ? `<span class="absolute bottom-0.5 w-1 h-1 rounded-full bg-rose-500"></span>` : ''}
+            </button>
+          `);
+        }
+
+        return `
+          <div class="bg-[#0d0d11] border border-zinc-800/80 rounded-xl p-3">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-zinc-200">${mName}</span>
+              <span class="text-[10px] font-mono tabular-nums ${monthSolved > 0 ? accentText : 'text-zinc-600'}">
+                ${monthSolved} q${monthGoalDays > 0 ? ` · ${monthGoalDays}★` : ''}
+              </span>
+            </div>
+            <div class="grid grid-cols-7 gap-1 mb-1">
+              ${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(w => `<span class="text-[9px] font-mono text-zinc-600 text-center">${w}</span>`).join('')}
+            </div>
+            <div class="grid grid-cols-7 gap-1">
+              ${cells.join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="card p-4 sm:p-5 space-y-5">
+          <!-- Platform Header + Stats -->
+          <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl ${accentBg} border ${accentBorder} flex items-center justify-center shrink-0">
+                <i data-lucide="${isLC ? 'terminal' : 'swords'}" class="w-5 h-5 ${accentText}"></i>
+              </div>
+              <div>
+                <h3 class="text-lg font-semibold text-white flex items-center gap-2">
+                  ${title}
+                  <span class="text-[11px] font-mono px-2 py-0.5 rounded-md ${accentBg} border ${accentBorder} ${accentText}">${year}</span>
+                </h3>
+                ${streakHint}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 xl:min-w-[540px]">
+              <div class="bg-[#0d0d11] border border-zinc-800 rounded-xl px-3 py-2.5">
+                <p class="text-[10px] font-mono uppercase text-zinc-500">Current Streak</p>
+                <p class="text-lg font-mono font-bold ${stats.currentStreak > 0 ? accentText : 'text-zinc-300'} tabular-nums mt-0.5">${stats.currentStreak}<span class="text-xs text-zinc-500 font-normal ml-1">d</span></p>
+              </div>
+              <div class="bg-[#0d0d11] border border-zinc-800 rounded-xl px-3 py-2.5">
+                <p class="text-[10px] font-mono uppercase text-zinc-500">Longest Streak</p>
+                <p class="text-lg font-mono font-bold text-white tabular-nums mt-0.5">${stats.longestStreak}<span class="text-xs text-zinc-500 font-normal ml-1">d</span></p>
+              </div>
+              <div class="bg-[#0d0d11] border border-zinc-800 rounded-xl px-3 py-2.5">
+                <p class="text-[10px] font-mono uppercase text-zinc-500">Total Solved</p>
+                <p class="text-lg font-mono font-bold text-white tabular-nums mt-0.5">${stats.totalSolved}</p>
+              </div>
+              <div class="bg-[#0d0d11] border border-zinc-800 rounded-xl px-3 py-2.5">
+                <p class="text-[10px] font-mono uppercase text-zinc-500">Goal Met (2+)</p>
+                <p class="text-lg font-mono font-bold text-white tabular-nums mt-0.5">${stats.daysGoalMet}<span class="text-xs text-zinc-500 font-normal ml-1">d</span></p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Legend -->
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-zinc-500 border-t border-zinc-800/80 pt-3">
+            <span>Click any date to log solved count, problems, links &amp; notes</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-[4px] bg-zinc-900/70 border border-zinc-800/70"></span>—</span>
+              <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-[4px] bg-zinc-950 border border-rose-900/60 flex items-center justify-center"><span class="w-1 h-1 rounded-full bg-rose-500"></span></span>0</span>
+              <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-[4px] ${isLC ? 'bg-emerald-950 border-emerald-800/70' : 'bg-sky-950 border-sky-800/70'} border"></span>1</span>
+              <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-[4px] ${isLC ? 'bg-emerald-600/35 border-emerald-500/75' : 'bg-sky-600/35 border-sky-500/75'} border"></span>2 (Goal)</span>
+              <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-[4px] ${isLC ? 'bg-emerald-500/65 border-emerald-400' : 'bg-sky-500/65 border-sky-400'} border"></span>3</span>
+              <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-[4px] ${isLC ? 'bg-emerald-400 border-emerald-200' : 'bg-sky-400 border-sky-200'} border"></span>4+</span>
+            </div>
+          </div>
+
+          <!-- 12-Month Calendar Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-3">
+            ${monthsHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDSA(container) {
+      const year = ui.dsaYear;
+      const lcStats = computePlatformStats('leetcode', year);
+      const cfStats = computePlatformStats('codeforces', year);
+      const combined = computeCombinedDSAStats(year);
+
+      container.innerHTML = `
+        <section class="panel-enter space-y-5">
+          <!-- Header -->
+          <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+            <div>
+              <p class="text-xs font-mono text-emerald-400 uppercase tracking-wider mb-1">12-Month Calendars</p>
+              <div class="flex flex-wrap items-center gap-3">
+                <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight text-white">DSA Tracker</h2>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-xs font-mono text-zinc-200" title="Consecutive days with 1+ combined LeetCode/Codeforces problem solved. Strictly resets to 0 on any day with 0 solved.">
+                  <i data-lucide="flame" class="w-3.5 h-3.5 ${combined.currentStreak > 0 ? 'text-amber-400' : 'text-zinc-500'}"></i>
+                  Combined DSA Streak:
+                  <strong class="tabular-nums ${combined.currentStreak > 0 ? 'text-amber-300' : 'text-zinc-400'}">${combined.currentStreak}d</strong>
+                </span>
+              </div>
+              <p class="text-xs sm:text-sm text-zinc-400 mt-1.5">Strict streak-break active: solving <span class="font-mono text-zinc-200">0</span> questions on any day resets that platform's streak to <span class="font-mono text-rose-400">0</span>. Year total: <span class="font-mono text-zinc-200 tabular-nums">${combined.totalSolvedYear}</span> solved.</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-dsa-sample" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-medium text-zinc-200 transition">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
+                Load Sample DSA Data
+              </button>
+              <button id="btn-dsa-today" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold transition">
+                <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
+                Jump to Today
+              </button>
+            </div>
+          </div>
+
+          <!-- Controls Row: Sub-view Switcher + Year Selector -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 card p-3">
+            <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-zinc-950 border border-zinc-800 w-full sm:w-auto">
+              ${[
+                { id: 'both', label: 'View Both', icon: 'columns-2' },
+                { id: 'leetcode', label: 'LeetCode', icon: 'terminal' },
+                { id: 'codeforces', label: 'Codeforces', icon: 'swords' }
+              ].map(v => {
+                const active = ui.dsaView === v.id;
+                const activeCls = v.id === 'leetcode'
+                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                  : v.id === 'codeforces'
+                    ? 'bg-sky-500/15 text-sky-300 border-sky-500/35'
+                    : 'bg-zinc-800 text-white border-zinc-700';
+                return `
+                  <button type="button" data-dsa-view="${v.id}" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
+                    active ? activeCls : 'text-zinc-400 hover:text-zinc-200 border-transparent'
+                  }">
+                    <i data-lucide="${v.icon}" class="w-3.5 h-3.5"></i>
+                    ${v.label}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-mono text-zinc-500 mr-1">YEAR</span>
+              ${[2025, 2026, 2027].map(y => `
+                <button type="button" data-dsa-year="${y}" class="px-3 py-1.5 rounded-lg text-xs font-mono font-medium border transition tabular-nums ${
+                  year === y
+                    ? 'bg-zinc-100 text-zinc-950 border-zinc-100'
+                    : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:border-zinc-600 hover:text-zinc-200'
+                }">${y}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Calendars -->
+          <div class="space-y-5">
+            ${(ui.dsaView === 'both' || ui.dsaView === 'leetcode') ? renderPlatformCalendarSection('leetcode', year, lcStats) : ''}
+            ${(ui.dsaView === 'both' || ui.dsaView === 'codeforces') ? renderPlatformCalendarSection('codeforces', year, cfStats) : ''}
+          </div>
+        </section>
+      `;
+
+      container.querySelectorAll('[data-dsa-view]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          ui.dsaView = btn.dataset.dsaView;
+          renderContentOnly();
+        });
+      });
+
+      container.querySelectorAll('[data-dsa-year]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          ui.dsaYear = Number(btn.dataset.dsaYear);
+          renderAll();
+        });
+      });
+
+      container.querySelector('#btn-dsa-today')?.addEventListener('click', () => {
+        const targetYear = clampYear(new Date().getFullYear());
+        ui.dsaYear = targetYear;
+        ui.spotlightToday = true;
+        renderAll();
+        requestAnimationFrame(() => {
+          const cell = document.querySelector('[data-today-cell]');
+          if (cell) {
+            cell.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          } else {
+            showToast('Today is outside the 2025–2027 calendar range', 'info');
+          }
+          setTimeout(() => {
+            ui.spotlightToday = false;
+            document.querySelectorAll('.today-spotlight').forEach(el => el.classList.remove('today-spotlight'));
+          }, 2000);
+        });
+      });
+
+      container.querySelector('#btn-dsa-sample')?.addEventListener('click', () => {
+        const hasAny = Object.keys(state.dsa.leetcode).length > 0 || Object.keys(state.dsa.codeforces).length > 0;
+        if (hasAny) {
+          showConfirmModal({
+            title: `Load Sample DSA Data for ${ui.dsaYear}?`,
+            description: `This will merge realistic LeetCode and Codeforces entries across ${ui.dsaYear} (including streak breaks showing strict reset logic). Existing dates in ${ui.dsaYear} will be overwritten by sample entries.`,
+            confirmLabel: 'Load Sample Data',
+            onConfirm: () => loadSampleDSA(ui.dsaYear)
+          });
+        } else {
+          loadSampleDSA(ui.dsaYear);
+        }
+      });
+
+      container.querySelectorAll('[data-dsa-day]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          openDSADayModal(btn.dataset.dsaPlatform, btn.dataset.dsaDay);
+        });
+      });
+    }
+
+    function openDSADayModal(platform, dateISO) {
+      const isLC = platform === 'leetcode';
+      const title = isLC ? 'LeetCode' : 'Codeforces';
+      const accent = isLC ? 'emerald' : 'sky';
+      const existing = (state.dsa[platform] && state.dsa[platform][dateISO]) || null;
+      let selectedCount = existing && typeof existing.count === 'number' ? existing.count : 2;
+      let selectedDiff = existing && existing.difficulty ? existing.difficulty : '';
+      const existingProblems = existing && existing.problems ? existing.problems : '';
+      const existingNotes = existing && existing.notes ? existing.notes : '';
+      const existingRating = existing && existing.rating ? existing.rating : '';
+
+      const problemLines = existingProblems
+        .split('\n')
+        .map(s => s.trim())
+        .filter(Boolean);
+      const linkedItems = problemLines
+        .map(line => ({ line, url: extractFirstUrl(line) }))
+        .filter(item => item.url);
+
+      openModal(`
+        <div class="p-5 sm:p-6">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-mono uppercase px-2 py-0.5 rounded-md border ${
+                  isLC ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300' : 'bg-sky-500/15 border-sky-500/30 text-sky-300'
+                }">${title}</span>
+                <span class="text-xs font-mono text-zinc-400">${escapeHtml(formatWeekday(dateISO, 'long'))}</span>
+              </div>
+              <h3 class="text-lg font-semibold text-white mt-1.5 font-mono">${escapeHtml(dateISO)}</h3>
+            </div>
+            <div class="flex items-center gap-1">
+              <button id="dsa-prev-day" type="button" class="p-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-white transition" title="Previous day">
+                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+              </button>
+              <button id="dsa-next-day" type="button" class="p-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-white transition" title="Next day">
+                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+              </button>
+              <button id="dsa-modal-close" type="button" class="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-500 hover:text-white transition ml-1" aria-label="Close">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <form id="dsa-day-form" class="mt-5 space-y-4">
+            <!-- Count Selector -->
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-xs font-medium text-zinc-300">Questions Solved</label>
+                <span id="dsa-goal-status" class="text-[11px] font-mono text-zinc-400"></span>
+              </div>
+              <div class="grid grid-cols-5 gap-2" id="dsa-count-buttons">
+                ${[
+                  { val: 0, label: '0' },
+                  { val: 1, label: '1' },
+                  { val: 2, label: '2' },
+                  { val: 3, label: '3' },
+                  { val: 4, label: '4+' }
+                ].map(opt => `
+                  <button type="button" data-count-opt="${opt.val}" class="py-2.5 rounded-xl border text-sm font-mono font-semibold transition">
+                    ${opt.label}
+                  </button>
+                `).join('')}
+              </div>
+              <div id="dsa-extra-count-wrap" class="mt-2.5 hidden items-center gap-2">
+                <label for="dsa-extra-count" class="text-xs text-zinc-400">Exact count (4 or more):</label>
+                <input id="dsa-extra-count" type="number" min="4" max="50" value="${Math.max(4, selectedCount)}" class="w-20 px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-700 text-sm font-mono text-white focus:outline-none ${isLC ? 'focus:border-emerald-500' : 'focus:border-sky-500'}" />
+              </div>
+            </div>
+
+            <!-- Difficulty / Rating -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-zinc-300 mb-1.5">${isLC ? 'Primary Difficulty' : 'Tag / Difficulty'}</label>
+                <div class="flex items-center gap-1.5">
+                  ${(isLC ? ['Easy', 'Medium', 'Hard'] : ['Div. 3/4', 'Div. 2', 'Div. 1']).map(d => `
+                    <button type="button" data-diff-opt="${d}" class="flex-1 py-1.5 rounded-lg border text-xs font-medium transition">
+                      ${d}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+              <div>
+                <label for="dsa-rating-input" class="block text-xs font-medium text-zinc-300 mb-1.5">${isLC ? 'Contest / Time Spent' : 'CF Problem Rating'}</label>
+                <input id="dsa-rating-input" type="text" value="${escapeHtml(existingRating)}" placeholder="${isLC ? 'e.g. 45 mins' : 'e.g. 1200, 1400'}" class="w-full px-3 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-sm font-mono text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-500" />
+              </div>
+            </div>
+
+            <!-- Problems / Links -->
+            <div>
+              <label for="dsa-problems-input" class="block text-xs font-medium text-zinc-300 mb-1.5">Problem Names / Links <span class="text-zinc-500 font-normal">(one per line)</span></label>
+              <textarea id="dsa-problems-input" rows="3" placeholder="${isLC ? 'Two Sum — https://leetcode.com/problems/two-sum/\nLRU Cache (Medium)' : '1950C Clock Conversion — https://codeforces.com/problemset/problem/1950/C'}" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs sm:text-sm font-mono text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-zinc-500 resize-y">${escapeHtml(existingProblems)}</textarea>
+              ${linkedItems.length > 0 ? `
+                <div class="flex flex-wrap gap-1.5 mt-2">
+                  ${linkedItems.map(item => `
+                    <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-700 text-zinc-300 hover:text-white hover:border-zinc-500 transition">
+                      <i data-lucide="external-link" class="w-3 h-3"></i>
+                      Open Link
+                    </a>
+                  `).join('')}
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- Notes -->
+            <div>
+              <label for="dsa-notes-input" class="block text-xs font-medium text-zinc-300 mb-1.5">Notes / Key Pattern</label>
+              <input id="dsa-notes-input" type="text" value="${escapeHtml(existingNotes)}" placeholder="e.g. Monotonic stack, binary search on answer, edge case with negatives" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-500" />
+            </div>
+
+            <!-- Actions -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-800/80">
+              ${existing ? `
+                <button id="dsa-clear-day" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-rose-400 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/25 transition">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  Clear Day
+                </button>
+              ` : '<span></span>'}
+              <div class="flex items-center gap-2">
+                <button id="dsa-cancel-btn" type="button" class="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs sm:text-sm font-medium text-zinc-200 transition">Cancel</button>
+                <button type="submit" class="px-4 py-2 rounded-xl ${
+                  isLC ? 'bg-emerald-500 hover:bg-emerald-400 text-zinc-950' : 'bg-sky-500 hover:bg-sky-400 text-zinc-950'
+                } text-xs sm:text-sm font-semibold transition">Save Entry</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      `, {
+        maxWidth: 'max-w-lg',
+        onMount(root) {
+          const syncButtons = () => {
+            const is4Plus = selectedCount >= 4;
+            root.querySelectorAll('[data-count-opt]').forEach(btn => {
+              const val = Number(btn.dataset.countOpt);
+              const active = (val === 4 && is4Plus) || (val < 4 && val === selectedCount);
+              if (active) {
+                btn.className = val === 0
+                  ? 'py-2.5 rounded-xl border text-sm font-mono font-semibold bg-rose-500/20 border-rose-500 text-rose-200 transition'
+                  : isLC
+                    ? 'py-2.5 rounded-xl border text-sm font-mono font-semibold bg-emerald-500/20 border-emerald-400 text-emerald-200 transition'
+                    : 'py-2.5 rounded-xl border text-sm font-mono font-semibold bg-sky-500/20 border-sky-400 text-sky-200 transition';
+              } else {
+                btn.className = 'py-2.5 rounded-xl border text-sm font-mono font-semibold bg-zinc-950 border-zinc-800 text-zinc-400 hover:border-zinc-600 hover:text-zinc-200 transition';
+              }
+            });
+
+            const extraWrap = root.querySelector('#dsa-extra-count-wrap');
+            if (is4Plus) {
+              extraWrap.classList.remove('hidden');
+              extraWrap.classList.add('flex');
+            } else {
+              extraWrap.classList.add('hidden');
+              extraWrap.classList.remove('flex');
+            }
+
+            const statusEl = root.querySelector('#dsa-goal-status');
+            if (selectedCount === 0) {
+              statusEl.textContent = 'Streak strictly resets to 0';
+              statusEl.className = 'text-[11px] font-mono text-rose-400';
+            } else if (selectedCount === 1) {
+              statusEl.textContent = 'Streak alive · 1 below daily goal';
+              statusEl.className = 'text-[11px] font-mono text-amber-400';
+            } else {
+              statusEl.textContent = `Daily goal met (${selectedCount}/2+)`;
+              statusEl.className = `text-[11px] font-mono ${isLC ? 'text-emerald-400' : 'text-sky-400'}`;
+            }
+
+            root.querySelectorAll('[data-diff-opt]').forEach(btn => {
+              const active = selectedDiff === btn.dataset.diffOpt;
+              btn.className = active
+                ? `flex-1 py-1.5 rounded-lg border text-xs font-medium ${isLC ? 'bg-emerald-500/20 border-emerald-500/60 text-emerald-200' : 'bg-sky-500/20 border-sky-500/60 text-sky-200'} transition`
+                : 'flex-1 py-1.5 rounded-lg border text-xs font-medium bg-zinc-950 border-zinc-800 text-zinc-400 hover:border-zinc-600 transition';
+            });
+          };
+
+          syncButtons();
+
+          root.querySelectorAll('[data-count-opt]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const val = Number(btn.dataset.countOpt);
+              if (val === 4) {
+                const curExtra = Number(root.querySelector('#dsa-extra-count').value) || 4;
+                selectedCount = Math.max(4, curExtra);
+              } else {
+                selectedCount = val;
+              }
+              syncButtons();
+            });
+          });
+
+          root.querySelector('#dsa-extra-count').addEventListener('input', (e) => {
+            const val = parseInt(e.target.value, 10);
+            if (!isNaN(val) && val >= 4) {
+              selectedCount = Math.min(50, val);
+              syncButtons();
+            }
+          });
+
+          root.querySelectorAll('[data-diff-opt]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              selectedDiff = selectedDiff === btn.dataset.diffOpt ? '' : btn.dataset.diffOpt;
+              syncButtons();
+            });
+          });
+
+          root.querySelector('#dsa-modal-close').addEventListener('click', closeModal);
+          root.querySelector('#dsa-cancel-btn').addEventListener('click', closeModal);
+
+          root.querySelector('#dsa-prev-day').addEventListener('click', () => {
+            openDSADayModal(platform, addDaysISO(dateISO, -1));
+          });
+          root.querySelector('#dsa-next-day').addEventListener('click', () => {
+            openDSADayModal(platform, addDaysISO(dateISO, 1));
+          });
+
+          root.querySelector('#dsa-clear-day')?.addEventListener('click', () => {
+            delete state.dsa[platform][dateISO];
+            persistState();
+            closeModal();
+            renderAll();
+            showToast(`Cleared ${title} log for ${dateISO}`, 'info');
+          });
+
+          root.querySelector('#dsa-day-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const problems = root.querySelector('#dsa-problems-input').value.trim();
+            const rating = root.querySelector('#dsa-rating-input').value.trim();
+            const notes = root.querySelector('#dsa-notes-input').value.trim();
+            const finalCount = selectedCount >= 4
+              ? Math.max(4, parseInt(root.querySelector('#dsa-extra-count').value, 10) || 4)
+              : selectedCount;
+
+            state.dsa[platform][dateISO] = {
+              count: finalCount,
+              difficulty: selectedDiff,
+              rating,
+              problems,
+              notes,
+              updatedAt: Date.now()
+            };
+            persistState();
+            closeModal();
+            renderAll();
+            showToast(
+              finalCount === 0
+                ? `${title} ${dateISO}: Logged 0 — streak strictly reset`
+                : `${title} ${dateISO}: Saved ${finalCount} solved`,
+              finalCount === 0 ? 'warning' : 'success'
+            );
+          });
+        }
+      });
+    }
+
+    // ==================== TAB 3: JLPT PROGRESS TRACKER ====================
+    function cycleKanaStatus(cur) {
+      if (!cur || cur === 'not_started') return 'learning';
+      if (cur === 'learning') return 'mastered';
+      return 'not_started';
+    }
+
+    function kanaTileClasses(script, status) {
+      const isHira = script === 'hiragana';
+      if (status === 'mastered') {
+        return isHira
+          ? 'bg-violet-500/25 border-violet-400 text-violet-100 hover:bg-violet-500/35'
+          : 'bg-amber-500/25 border-amber-400 text-amber-100 hover:bg-amber-500/35';
+      }
+      if (status === 'learning') {
+        return isHira
+          ? 'bg-violet-950/75 border-violet-700/80 text-violet-300 hover:border-violet-500'
+          : 'bg-amber-950/75 border-amber-700/80 text-amber-300 hover:border-amber-500';
+      }
+      return 'bg-[#0d0d11] border-zinc-800/90 text-zinc-400 hover:border-zinc-600 hover:text-zinc-200';
+    }
+
+    function statusLabel(status) {
+      if (status === 'mastered') return 'Mastered';
+      if (status === 'learning') return 'Learning';
+      return 'Not Started';
+    }
+
+    function renderKanaSection(script, gridData, filterValue, compact = false) {
+      const isHira = script === 'hiragana';
+      const title = isHira ? 'Hiragana' : 'Katakana';
+      const accentText = isHira ? 'text-violet-400' : 'text-amber-400';
+      const accentBar = isHira ? 'bg-violet-500' : 'bg-amber-500';
+      const accentBadge = isHira ? 'bg-violet-500/15 text-violet-300 border-violet-500/25' : 'bg-amber-500/15 text-amber-300 border-amber-500/25';
+      const statusMap = state.jlpt[script] || {};
+      const allChars = isHira ? HIRAGANA_CHARS : KATAKANA_CHARS;
+      const mastered = allChars.filter(c => statusMap[c.char] === 'mastered').length;
+      const learning = allChars.filter(c => statusMap[c.char] === 'learning').length;
+      const notStarted = allChars.length - mastered - learning;
+      const pct = Math.round((mastered / allChars.length) * 100);
+      const todayISO = getTodayISO();
+      const todayPractice = (state.jlpt.practice[script] && state.jlpt.practice[script][todayISO]) || 0;
+
+      const filterPills = [
+        { id: 'all', label: 'All', count: allChars.length },
+        { id: 'not_started', label: 'Not Started', count: notStarted },
+        { id: 'learning', label: 'Learning', count: learning },
+        { id: 'mastered', label: 'Mastered', count: mastered }
+      ];
+
+      return `
+        <div class="card p-4 sm:p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2.5">
+                <h3 class="text-base sm:text-lg font-semibold text-white">${title}</h3>
+                <span class="text-[11px] font-mono px-2 py-0.5 rounded-md border ${accentBadge} tabular-nums">${mastered}/46 · ${pct}%</span>
+              </div>
+              <p class="text-xs text-zinc-500 mt-0.5">Click any tile to cycle: Not Started → Learning → Mastered</p>
+            </div>
+
+            <!-- Daily Practice Counter -->
+            <div class="inline-flex items-center gap-2 bg-[#0d0d11] border border-zinc-800 rounded-xl px-3 py-1.5 self-start sm:self-auto">
+              <span class="text-[10px] font-mono uppercase text-zinc-500">Today</span>
+              <button type="button" data-kana-practice="${script}" data-delta="-1" class="w-6 h-6 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 flex items-center justify-center transition" aria-label="Decrease practice count">
+                <i data-lucide="minus" class="w-3 h-3"></i>
+              </button>
+              <span class="text-sm font-mono font-bold ${accentText} min-w-[2ch] text-center tabular-nums">${todayPractice}</span>
+              <button type="button" data-kana-practice="${script}" data-delta="1" class="w-6 h-6 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 flex items-center justify-center transition" aria-label="Increase practice count">
+                <i data-lucide="plus" class="w-3 h-3"></i>
+              </button>
+              <button type="button" data-kana-practice="${script}" data-delta="5" class="px-1.5 h-6 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[10px] font-mono text-zinc-300 transition">+5</button>
+            </div>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="h-1.5 rounded-full bg-zinc-800/90 overflow-hidden flex">
+            <div class="${accentBar} transition-all duration-300" style="width: ${(mastered / 46) * 100}%"></div>
+            <div class="${isHira ? 'bg-violet-500/35' : 'bg-amber-500/35'} transition-all duration-300" style="width: ${(learning / 46) * 100}%"></div>
+          </div>
+
+          <!-- Filter Bar + Romaji Toggle -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${filterPills.map(p => {
+                const active = filterValue === p.id;
+                return `
+                  <button type="button" data-kana-filter-script="${script}" data-kana-filter="${p.id}"
+                    class="px-2.5 py-1 rounded-lg text-[11px] font-medium border transition ${
+                      active
+                        ? `${accentBadge}`
+                        : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:border-zinc-600 hover:text-zinc-200'
+                    }">
+                    ${p.label} <span class="font-mono opacity-75 ml-0.5 tabular-nums">${p.count}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            <button type="button" data-toggle-romaji class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 text-[11px] font-mono text-zinc-400 hover:text-zinc-200 transition">
+              <i data-lucide="${ui.showRomaji ? 'eye' : 'eye-off'}" class="w-3 h-3"></i>
+              Romaji ${ui.showRomaji ? 'On' : 'Off'}
+            </button>
+          </div>
+
+          <!-- 46-Character Gojuon Grid -->
+          <div class="grid grid-cols-5 gap-1.5 sm:gap-2">
+            ${gridData.flatMap(row => row.cells.map(cell => {
+              if (!cell) return `<div class="rounded-xl ${compact ? 'h-12 sm:h-14' : 'h-14 sm:h-16'}"></div>`;
+              const status = statusMap[cell.char] || 'not_started';
+              const dimmed = filterValue !== 'all' && status !== filterValue;
+              return `
+                <button type="button"
+                  data-kana-char="${escapeHtml(cell.char)}"
+                  data-kana-script="${script}"
+                  title="${cell.char} (${cell.romaji}) — ${statusLabel(status)}"
+                  class="kana-tile relative rounded-xl border ${compact ? 'h-12 sm:h-14' : 'h-14 sm:h-16'} flex flex-col items-center justify-center ${kanaTileClasses(script, status)} ${
+                    dimmed ? 'opacity-20 grayscale' : ''
+                  }">
+                  <span class="${compact ? 'text-lg sm:text-xl' : 'text-xl sm:text-2xl'} font-medium leading-none">${escapeHtml(cell.char)}</span>
+                  ${ui.showRomaji ? `<span class="text-[10px] font-mono opacity-80 mt-0.5 leading-none">${escapeHtml(cell.romaji)}</span>` : ''}
+                  ${status === 'mastered' ? `<span class="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full ${isHira ? 'bg-violet-300' : 'bg-amber-300'}"></span>` : ''}
+                  ${status === 'learning' ? `<span class="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full ${isHira ? 'bg-violet-500/80' : 'bg-amber-500/80'}"></span>` : ''}
+                </button>
+              `;
+            })).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderKanjiSection() {
+      const list = state.jlpt.kanji || [];
+      const query = ui.kanjiSearch.trim().toLowerCase();
+
+      const filtered = list.filter(k => {
+        if (ui.kanjiLevel !== 'all' && k.level !== ui.kanjiLevel) return false;
+        if (ui.kanjiStatus !== 'all' && (k.status || 'not_started') !== ui.kanjiStatus) return false;
+        if (query) {
+          const hay = `${k.char} ${k.meaning} ${k.onyomi || ''} ${k.kunyomi || ''} ${k.example || ''} ${k.level}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      });
+
+      const masteredCount = list.filter(k => k.status === 'mastered').length;
+      const learningCount = list.filter(k => k.status === 'learning').length;
+
+      return `
+        <div class="card p-4 sm:p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2.5">
+                <h3 class="text-base sm:text-lg font-semibold text-white">Kanji Deck</h3>
+                <span class="text-[11px] font-mono px-2 py-0.5 rounded-md border bg-rose-500/15 text-rose-300 border-rose-500/25 tabular-nums">
+                  ${masteredCount}/${list.length} mastered
+                </span>
+                ${learningCount > 0 ? `<span class="text-[11px] font-mono text-zinc-500 tabular-nums">${learningCount} learning</span>` : ''}
+              </div>
+              <p class="text-xs text-zinc-500 mt-0.5">Starter N5/N4 deck + your custom kanji entries</p>
+            </div>
+            <button id="btn-add-kanji-inline" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-semibold transition self-start sm:self-auto">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              Add Custom Kanji
+            </button>
+          </div>
+
+          <!-- Search & Filters -->
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="relative flex-1 max-w-md">
+              <i data-lucide="search" class="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input id="kanji-search-input" type="text" value="${escapeHtml(ui.kanjiSearch)}" placeholder="Search kanji, meaning, reading, example..." class="w-full pl-9 pr-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-rose-500/60" />
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-zinc-950 border border-zinc-800 overflow-x-auto no-scrollbar">
+                ${['all', 'N5', 'N4', 'N3', 'N2', 'N1'].map(lvl => {
+                  const active = ui.kanjiLevel === lvl;
+                  return `
+                    <button type="button" data-kanji-level="${lvl}" class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-medium transition ${
+                      active ? 'bg-rose-500/20 text-rose-200 border border-rose-500/40' : 'text-zinc-400 hover:text-zinc-200 border border-transparent'
+                    }">${lvl === 'all' ? 'All' : lvl}</button>
+                  `;
+                }).join('')}
+              </div>
+
+              <select id="kanji-status-select" class="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-zinc-200 focus:outline-none focus:border-rose-500/60">
+                <option value="all" ${ui.kanjiStatus === 'all' ? 'selected' : ''}>All Statuses</option>
+                <option value="not_started" ${ui.kanjiStatus === 'not_started' ? 'selected' : ''}>Not Started</option>
+                <option value="learning" ${ui.kanjiStatus === 'learning' ? 'selected' : ''}>Learning</option>
+                <option value="mastered" ${ui.kanjiStatus === 'mastered' ? 'selected' : ''}>Mastered</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Kanji Cards -->
+          ${filtered.length === 0 ? `
+            <div class="py-10 px-4 text-center border border-dashed border-zinc-800 rounded-xl bg-zinc-950/40">
+              <p class="text-sm text-zinc-400">No kanji match the current filters.</p>
+              <button id="btn-kanji-clear-filters" type="button" class="mt-3 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs text-zinc-200 transition">Clear Filters</button>
+            </div>
+          ` : `
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+              ${filtered.map(k => {
+                const status = k.status || 'not_started';
+                const statusCls = status === 'mastered'
+                  ? 'bg-rose-500/20 border-rose-500/45 text-rose-200'
+                  : status === 'learning'
+                    ? 'bg-amber-500/15 border-amber-500/35 text-amber-200'
+                    : 'bg-zinc-900 border-zinc-700/80 text-zinc-400';
+                const cardBorder = status === 'mastered'
+                  ? 'border-rose-500/35 bg-rose-950/15'
+                  : status === 'learning'
+                    ? 'border-amber-500/25 bg-[#0e0e13]'
+                    : 'border-zinc-800/90 bg-[#0d0d11]';
+                return `
+                  <div class="rounded-xl border ${cardBorder} p-3.5 flex flex-col justify-between gap-3 transition hover:border-zinc-600">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-12 h-12 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-2xl font-medium text-white shrink-0">
+                          ${escapeHtml(k.char)}
+                        </div>
+                        <div class="min-w-0">
+                          <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-zinc-300">${escapeHtml(k.level)}</span>
+                          <h4 class="text-sm font-semibold text-white mt-1 truncate" title="${escapeHtml(k.meaning)}">${escapeHtml(k.meaning)}</h4>
+                        </div>
+                      </div>
+                      <button type="button" data-kanji-delete="${escapeHtml(k.id)}" class="p-1.5 rounded-lg text-zinc-600 hover:text-rose-400 hover:bg-rose-500/10 transition shrink-0" title="Delete kanji">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                      </button>
+                    </div>
+
+                    <div class="space-y-1 text-[11px] font-mono text-zinc-400">
+                      ${k.onyomi ? `<p class="truncate"><span class="text-zinc-600">ON </span>${escapeHtml(k.onyomi)}</p>` : ''}
+                      ${k.kunyomi ? `<p class="truncate"><span class="text-zinc-600">KUN</span> ${escapeHtml(k.kunyomi)}</p>` : ''}
+                      ${k.example ? `<p class="text-zinc-500 truncate font-sans pt-0.5" title="${escapeHtml(k.example)}">${escapeHtml(k.example)}</p>` : ''}
+                    </div>
+
+                    <button type="button" data-kanji-cycle="${escapeHtml(k.id)}" class="w-full py-1.5 rounded-lg border text-[11px] font-medium transition flex items-center justify-center gap-1.5 ${statusCls}">
+                      <i data-lucide="${status === 'mastered' ? 'check-circle-2' : status === 'learning' ? 'clock' : 'circle'}" class="w-3 h-3"></i>
+                      ${statusLabel(status)}
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderJLPT(container) {
+      const s = computeJLPTStats();
+
+      container.innerHTML = `
+        <section class="panel-enter space-y-5">
+          <!-- Header -->
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <p class="text-xs font-mono text-rose-400 uppercase tracking-wider mb-1">Japanese Mastery</p>
+              <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight text-white">JLPT Progress Tracker</h2>
+              <p class="text-xs sm:text-sm text-zinc-400 mt-1">Track basic Gojuon Hiragana &amp; Katakana plus your N5–N1 Kanji deck.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-jlpt-sample" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-medium text-zinc-200 transition">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
+                Load Sample Progress
+              </button>
+              <button id="btn-add-kanji-top" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-semibold transition">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                + Add Custom Kanji
+              </button>
+            </div>
+          </div>
+
+          <!-- Top Summary KPIs with Progress Bars -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+            <div class="card p-4 sm:p-5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-violet-300">Hiragana</span>
+                <span class="text-xs font-mono text-zinc-500 tabular-nums">${s.hMastered} / ${s.hTotal}</span>
+              </div>
+              <div class="flex items-baseline justify-between mt-2">
+                <span class="text-2xl sm:text-3xl font-mono font-bold text-white tabular-nums">${s.hPct}%</span>
+                <span class="text-[11px] font-mono text-zinc-500 tabular-nums">${s.hLearning} learning · ${s.hTodayPractice} today</span>
+              </div>
+              <div class="h-2 rounded-full bg-zinc-800 mt-3 overflow-hidden flex">
+                <div class="bg-violet-500 transition-all duration-300" style="width: ${s.hPct}%"></div>
+                <div class="bg-violet-500/35 transition-all duration-300" style="width: ${(s.hLearning / s.hTotal) * 100}%"></div>
+              </div>
+            </div>
+
+            <div class="card p-4 sm:p-5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-amber-300">Katakana</span>
+                <span class="text-xs font-mono text-zinc-500 tabular-nums">${s.kMastered} / ${s.kTotal}</span>
+              </div>
+              <div class="flex items-baseline justify-between mt-2">
+                <span class="text-2xl sm:text-3xl font-mono font-bold text-white tabular-nums">${s.kPct}%</span>
+                <span class="text-[11px] font-mono text-zinc-500 tabular-nums">${s.kLearning} learning · ${s.kTodayPractice} today</span>
+              </div>
+              <div class="h-2 rounded-full bg-zinc-800 mt-3 overflow-hidden flex">
+                <div class="bg-amber-500 transition-all duration-300" style="width: ${s.kPct}%"></div>
+                <div class="bg-amber-500/35 transition-all duration-300" style="width: ${(s.kLearning / s.kTotal) * 100}%"></div>
+              </div>
+            </div>
+
+            <div class="card p-4 sm:p-5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-rose-300">Kanji Mastered</span>
+                <span class="text-xs font-mono text-zinc-500 tabular-nums">${s.kanjiPct}%</span>
+              </div>
+              <div class="flex items-baseline justify-between mt-2">
+                <span class="text-2xl sm:text-3xl font-mono font-bold text-white tabular-nums">${s.kanjiMastered}<span class="text-sm text-zinc-500 font-normal"> / ${s.kanjiTotal}</span></span>
+                <span class="text-[11px] font-mono text-zinc-500 tabular-nums">${s.kanjiLearning} learning</span>
+              </div>
+              <div class="h-2 rounded-full bg-zinc-800 mt-3 overflow-hidden flex">
+                <div class="bg-rose-500 transition-all duration-300" style="width: ${s.kanjiPct}%"></div>
+                <div class="bg-rose-500/35 transition-all duration-300" style="width: ${s.kanjiTotal > 0 ? (s.kanjiLearning / s.kanjiTotal) * 100 : 0}%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-view Switcher -->
+          <div class="card p-2">
+            <div class="grid grid-cols-2 sm:flex items-center gap-1.5">
+              ${[
+                { id: 'overview', label: 'Overview (All 3)', cls: 'bg-zinc-800 text-white border-zinc-700' },
+                { id: 'hiragana', label: 'Hiragana', cls: 'bg-violet-500/20 text-violet-200 border-violet-500/35' },
+                { id: 'katakana', label: 'Katakana', cls: 'bg-amber-500/20 text-amber-200 border-amber-500/35' },
+                { id: 'kanji', label: 'Kanji', cls: 'bg-rose-500/20 text-rose-200 border-rose-500/35' }
+              ].map(v => `
+                <button type="button" data-jlpt-view="${v.id}" class="px-3.5 py-2 rounded-xl text-xs font-medium border transition ${
+                  ui.jlptView === v.id ? v.cls : 'text-zinc-400 hover:text-zinc-200 border-transparent hover:bg-zinc-900'
+                }">${v.label}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Content -->
+          <div class="space-y-5">
+            ${ui.jlptView === 'overview' ? `
+              <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+                ${renderKanaSection('hiragana', HIRAGANA_GRID, ui.hiraganaFilter, true)}
+                ${renderKanaSection('katakana', KATAKANA_GRID, ui.katakanaFilter, true)}
+              </div>
+              ${renderKanjiSection()}
+            ` : ''}
+            ${ui.jlptView === 'hiragana' ? renderKanaSection('hiragana', HIRAGANA_GRID, ui.hiraganaFilter, false) : ''}
+            ${ui.jlptView === 'katakana' ? renderKanaSection('katakana', KATAKANA_GRID, ui.katakanaFilter, false) : ''}
+            ${ui.jlptView === 'kanji' ? renderKanjiSection() : ''}
+          </div>
+        </section>
+      `;
+
+      // Sub-view buttons
+      container.querySelectorAll('[data-jlpt-view]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          ui.jlptView = btn.dataset.jlptView;
+          renderContentOnly();
+        });
+      });
+
+      // Sample progress loader
+      container.querySelector('#btn-jlpt-sample')?.addEventListener('click', () => {
+        showConfirmModal({
+          title: 'Load Sample JLPT Progress?',
+          description: 'This will apply realistic learning and mastery states across Hiragana, Katakana, daily practice counters, and the starter Kanji deck.',
+          confirmLabel: 'Load Sample Progress',
+          onConfirm: loadSampleJLPT
+        });
+      });
+
+      // Add custom kanji buttons
+      container.querySelector('#btn-add-kanji-top')?.addEventListener('click', openAddKanjiModal);
+      container.querySelector('#btn-add-kanji-inline')?.addEventListener('click', openAddKanjiModal);
+
+      // Kana tile click-to-cycle
+      container.querySelectorAll('[data-kana-char]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const script = btn.dataset.kanaScript;
+          const ch = btn.dataset.kanaChar;
+          const next = cycleKanaStatus(state.jlpt[script][ch]);
+          if (next === 'not_started') delete state.jlpt[script][ch];
+          else state.jlpt[script][ch] = next;
+          persistState();
+          renderAll();
+        });
+      });
+
+      // Kana filter pills
+      container.querySelectorAll('[data-kana-filter-script]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (btn.dataset.kanaFilterScript === 'hiragana') ui.hiraganaFilter = btn.dataset.kanaFilter;
+          else ui.katakanaFilter = btn.dataset.kanaFilter;
+          renderContentOnly();
+        });
+      });
+
+      // Kana daily practice counter
+      container.querySelectorAll('[data-kana-practice]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const script = btn.dataset.kanaPractice;
+          const delta = Number(btn.dataset.delta);
+          const today = getTodayISO();
+          if (!state.jlpt.practice[script]) state.jlpt.practice[script] = {};
+          const cur = state.jlpt.practice[script][today] || 0;
+          state.jlpt.practice[script][today] = Math.max(0, cur + delta);
+          persistState();
+          renderContentOnly();
+        });
+      });
+
+      // Romaji toggle
+      container.querySelectorAll('[data-toggle-romaji]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          ui.showRomaji = !ui.showRomaji;
+          localStorage.setItem(STORAGE_KEYS.romaji, String(ui.showRomaji));
+          renderContentOnly();
+        });
+      });
+
+      // Kanji search & filters
+      const searchInput = container.querySelector('#kanji-search-input');
+      if (searchInput) {
+        searchInput.addEventListener('input', (e) => {
+          const pos = e.target.selectionStart;
+          ui.kanjiSearch = e.target.value;
+          renderContentOnly();
+          const refreshed = document.getElementById('kanji-search-input');
+          if (refreshed) {
+            refreshed.focus();
+            refreshed.setSelectionRange(pos, pos);
+          }
+        });
+      }
+
+      container.querySelectorAll('[data-kanji-level]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          ui.kanjiLevel = btn.dataset.kanjiLevel;
+          renderContentOnly();
+        });
+      });
+
+      container.querySelector('#kanji-status-select')?.addEventListener('change', (e) => {
+        ui.kanjiStatus = e.target.value;
+        renderContentOnly();
+      });
+
+      container.querySelector('#btn-kanji-clear-filters')?.addEventListener('click', () => {
+        ui.kanjiSearch = '';
+        ui.kanjiLevel = 'all';
+        ui.kanjiStatus = 'all';
+        renderContentOnly();
+      });
+
+      // Kanji mastery cycle
+      container.querySelectorAll('[data-kanji-cycle]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = state.jlpt.kanji.find(k => k.id === btn.dataset.kanjiCycle);
+          if (!target) return;
+          target.status = cycleKanaStatus(target.status);
+          persistState();
+          renderAll();
+        });
+      });
+
+      // Kanji delete with custom confirmation modal
+      container.querySelectorAll('[data-kanji-delete]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = state.jlpt.kanji.find(k => k.id === btn.dataset.kanjiDelete);
+          if (!target) return;
+          showConfirmModal({
+            title: `Delete Kanji "${target.char}"?`,
+            description: `Remove "${target.char} (${target.meaning})" from your ${target.level} deck? This action cannot be undone.`,
+            confirmLabel: 'Delete',
+            destructive: true,
+            onConfirm: () => {
+              state.jlpt.kanji = state.jlpt.kanji.filter(k => k.id !== target.id);
+              persistState();
+              renderAll();
+              showToast(`Deleted kanji ${target.char}`, 'info');
+            }
+          });
+        });
+      });
+    }
+
+    function openAddKanjiModal() {
+      openModal(`
+        <div class="p-5 sm:p-6">
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-lg font-semibold text-white">Add Custom Kanji</h3>
+              <p class="text-xs text-zinc-400 mt-0.5">Expand your JLPT deck with any N5–N1 character.</p>
+            </div>
+            <button id="kanji-modal-close" type="button" class="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-500 hover:text-white transition" aria-label="Close">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <form id="add-kanji-form" class="space-y-3.5">
+            <div class="grid grid-cols-3 gap-3">
+              <div>
+                <label for="new-kanji-char" class="block text-xs font-medium text-zinc-300 mb-1">Kanji *</label>
+                <input id="new-kanji-char" type="text" required maxlength="4" placeholder="漢" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xl text-center text-white focus:outline-none focus:border-rose-500" />
+              </div>
+              <div>
+                <label for="new-kanji-level" class="block text-xs font-medium text-zinc-300 mb-1">JLPT Level</label>
+                <select id="new-kanji-level" class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm font-mono text-white focus:outline-none focus:border-rose-500">
+                  <option value="N5">N5</option>
+                  <option value="N4">N4</option>
+                  <option value="N3">N3</option>
+                  <option value="N2">N2</option>
+                  <option value="N1">N1</option>
+                </select>
+              </div>
+              <div>
+                <label for="new-kanji-status" class="block text-xs font-medium text-zinc-300 mb-1">Status</label>
+                <select id="new-kanji-status" class="w-full px-2.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none focus:border-rose-500">
+                  <option value="not_started">Not Started</option>
+                  <option value="learning">Learning</option>
+                  <option value="mastered">Mastered</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label for="new-kanji-meaning" class="block text-xs font-medium text-zinc-300 mb-1">Meaning *</label>
+              <input id="new-kanji-meaning" type="text" required placeholder="e.g. China, Kanji character" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-rose-500" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="new-kanji-on" class="block text-xs font-medium text-zinc-300 mb-1">Onyomi</label>
+                <input id="new-kanji-on" type="text" placeholder="カン" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm font-mono text-white placeholder-zinc-600 focus:outline-none focus:border-rose-500" />
+              </div>
+              <div>
+                <label for="new-kanji-kun" class="block text-xs font-medium text-zinc-300 mb-1">Kunyomi</label>
+                <input id="new-kanji-kun" type="text" placeholder="—" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm font-mono text-white placeholder-zinc-600 focus:outline-none focus:border-rose-500" />
+              </div>
+            </div>
+
+            <div>
+              <label for="new-kanji-example" class="block text-xs font-medium text-zinc-300 mb-1">Example Word / Notes</label>
+              <input id="new-kanji-example" type="text" placeholder="e.g. 漢字 (かんじ) — Kanji" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-rose-500" />
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-3 border-t border-zinc-800/80">
+              <button id="kanji-cancel-btn" type="button" class="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs sm:text-sm font-medium text-zinc-200 transition">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs sm:text-sm font-semibold transition">Add Kanji</button>
+            </div>
+          </form>
+        </div>
+      `, {
+        maxWidth: 'max-w-md',
+        onMount(root) {
+          root.querySelector('#kanji-modal-close').addEventListener('click', closeModal);
+          root.querySelector('#kanji-cancel-btn').addEventListener('click', closeModal);
+          root.querySelector('#new-kanji-char').focus();
+
+          root.querySelector('#add-kanji-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const ch = root.querySelector('#new-kanji-char').value.trim();
+            const meaning = root.querySelector('#new-kanji-meaning').value.trim();
+            if (!ch || !meaning) {
+              showToast('Please enter both a Kanji character and meaning.', 'warning');
+              return;
+            }
+            const newItem = {
+              id: uid('kanji'),
+              char: ch,
+              level: root.querySelector('#new-kanji-level').value,
+              status: root.querySelector('#new-kanji-status').value,
+              meaning,
+              onyomi: root.querySelector('#new-kanji-on').value.trim(),
+              kunyomi: root.querySelector('#new-kanji-kun').value.trim(),
+              example: root.querySelector('#new-kanji-example').value.trim()
+            };
+            state.jlpt.kanji.unshift(newItem);
+            persistState();
+            closeModal();
+            renderAll();
+            showToast(`Added "${newItem.char}" (${newItem.level}) to your Kanji deck`, 'success');
+          });
+        }
+      });
+    }
+
+    // ==================== TAB 4: LOG TODAY ====================
+    function startEditLog(logId) {
+      const target = state.logs.find(l => l.id === logId);
+      if (!target) return;
+      ui.editingLogId = target.id;
+      ui.logDraftDate = target.date;
+      switchTab('log');
+    }
+
+    function renderLogForm(container) {
+      const editing = ui.editingLogId ? state.logs.find(l => l.id === ui.editingLogId) : null;
+      const defaultDate = editing ? editing.date : (ui.logDraftDate || getTodayISO());
+      const existingForDate = !editing ? state.logs.find(l => l.date === defaultDate) : null;
+
+      let selectedCategory = editing ? editing.category : 'DSA & CP';
+      let selectedFocus = editing ? editing.focus : 4;
+      const wins = editing && Array.isArray(editing.wins) ? editing.wins : ['', '', ''];
+
+      container.innerHTML = `
+        <section class="panel-enter max-w-3xl mx-auto space-y-5">
+          <!-- Header -->
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <p class="text-xs font-mono text-emerald-400 uppercase tracking-wider mb-1">${editing ? 'Editing Check-in' : 'Nightly Check-in'}</p>
+              <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight text-white">${editing ? 'Update Daily Log' : 'Log Today'}</h2>
+              <p class="text-xs sm:text-sm text-zinc-400 mt-1">Capture your wins, proof, energy, lessons, and tomorrow's single priority.</p>
+            </div>
+            ${editing ? `
+              <button id="btn-cancel-edit" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-medium text-zinc-300 transition self-start sm:self-auto">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                Cancel Edit
+              </button>
+            ` : ''}
+          </div>
+
+          ${editing ? `
+            <div class="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-200">
+              <i data-lucide="edit-3" class="w-4 h-4 text-amber-400 shrink-0"></i>
+              <span>Editing existing log for <strong class="font-mono">${escapeHtml(editing.date)}</strong>. Saving will update this entry in place.</span>
+            </div>
+          ` : existingForDate ? `
+            <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-xl bg-sky-500/10 border border-sky-500/25 text-xs text-sky-200">
+              <span>You already have a check-in logged for <strong class="font-mono">${escapeHtml(defaultDate)}</strong>.</span>
+              <button id="btn-load-existing-date" type="button" class="font-mono font-semibold underline hover:text-white transition">Edit existing entry</button>
+            </div>
+          ` : ''}
+
+          <form id="daily-log-form" class="card p-5 sm:p-6 space-y-5">
+            <!-- Date Picker -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="log-date" class="block text-xs font-medium text-zinc-300 mb-1.5">Date</label>
+                <input id="log-date" type="date" required value="${escapeHtml(defaultDate)}" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm font-mono text-white focus:outline-none focus:border-emerald-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-zinc-300 mb-1.5">Quick Date</label>
+                <div class="flex items-center gap-2">
+                  <button type="button" data-quick-date="${getTodayISO()}" class="flex-1 py-2.5 rounded-xl bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 text-xs font-mono text-zinc-300 transition">Today</button>
+                  <button type="button" data-quick-date="${addDaysISO(getTodayISO(), -1)}" class="flex-1 py-2.5 rounded-xl bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 text-xs font-mono text-zinc-300 transition">Yesterday</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Category Selector -->
+            <div>
+              <label class="block text-xs font-medium text-zinc-300 mb-2">Primary Category</label>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" id="log-category-group">
+                ${CATEGORIES.map(cat => `
+                  <button type="button" data-log-cat="${escapeHtml(cat.id)}" class="flex items-center gap-2 px-3 py-2.5 rounded-xl border text-xs sm:text-[13px] font-medium transition text-left">
+                    <i data-lucide="${cat.icon}" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">${escapeHtml(cat.label)}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- Top 3 Wins -->
+            <div>
+              <label class="block text-xs font-medium text-zinc-300 mb-2">Top 3 Wins</label>
+              <div class="space-y-2.5">
+                ${[0, 1, 2].map(i => `
+                  <div class="flex items-center gap-2.5">
+                    <span class="w-7 h-7 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-mono text-emerald-400 flex items-center justify-center shrink-0 tabular-nums">#${i + 1}</span>
+                    <input id="log-win-${i + 1}" type="text" value="${escapeHtml(wins[i] || '')}" placeholder="${
+                      i === 0 ? 'Biggest win or shipped milestone today...' : i === 1 ? 'Second solid progress point...' : 'Third win or consistency habit kept...'
+                    }" class="flex-1 px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500" />
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- Key Metric / Proof -->
+            <div>
+              <label for="log-metric" class="block text-xs font-medium text-zinc-300 mb-1.5">Key Metric / Proof</label>
+              <input id="log-metric" type="text" value="${escapeHtml(editing?.metric || '')}" placeholder="e.g. 3 LC Mediums, 2 PRs merged, 90 min JLPT review, 4.5h deep work" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm font-mono text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500" />
+            </div>
+
+            <!-- Energy / Focus 1–5 -->
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-xs font-medium text-zinc-300">Energy / Focus Level (1–5)</label>
+                <span id="log-focus-caption" class="text-xs font-mono text-zinc-400"></span>
+              </div>
+              <div class="grid grid-cols-5 gap-2" id="log-focus-group">
+                ${[1, 2, 3, 4, 5].map(n => `
+                  <button type="button" data-log-focus="${n}" class="py-3 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition">
+                    <span class="text-base font-mono font-bold tabular-nums">${n}</span>
+                    <span class="text-[10px] hidden sm:inline opacity-80">${FOCUS_META[n].label}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- Blocker / Lesson -->
+            <div>
+              <label for="log-blocker" class="block text-xs font-medium text-zinc-300 mb-1.5">Blocker / Lesson</label>
+              <textarea id="log-blocker" rows="3" placeholder="What slowed you down today, or what sharp lesson are you carrying forward?" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500 resize-y">${escapeHtml(editing?.blocker || '')}</textarea>
+            </div>
+
+            <!-- Tomorrow's #1 Priority -->
+            <div>
+              <label for="log-priority" class="block text-xs font-medium text-zinc-300 mb-1.5">Tomorrow's #1 Priority</label>
+              <input id="log-priority" type="text" value="${escapeHtml(editing?.tomorrowPriority || '')}" placeholder="One concrete outcome that makes tomorrow a win..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500" />
+            </div>
+
+            <!-- Submit Bar -->
+            <div class="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-zinc-800/80">
+              <button id="btn-reset-log-form" type="button" class="px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs sm:text-sm font-medium text-zinc-300 transition">Reset</button>
+              <button type="submit" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs sm:text-sm font-semibold transition">
+                <i data-lucide="save" class="w-4 h-4"></i>
+                ${editing ? 'Update Check-in' : 'Save Check-in'}
+              </button>
+            </div>
+          </form>
+        </section>
+      `;
+
+      const syncCategoryUI = () => {
+        container.querySelectorAll('[data-log-cat]').forEach(btn => {
+          const id = btn.dataset.logCat;
+          const cat = CATEGORY_MAP[id];
+          const active = selectedCategory === id;
+          btn.className = active
+            ? `flex items-center gap-2 px-3 py-2.5 rounded-xl border text-xs sm:text-[13px] font-medium transition text-left ${cat.badge}`
+            : 'flex items-center gap-2 px-3 py-2.5 rounded-xl border text-xs sm:text-[13px] font-medium transition text-left bg-zinc-950 border-zinc-800 text-zinc-400 hover:border-zinc-600 hover:text-zinc-200';
+        });
+      };
+
+      const syncFocusUI = () => {
+        container.querySelectorAll('[data-log-focus]').forEach(btn => {
+          const n = Number(btn.dataset.logFocus);
+          const active = selectedFocus === n;
+          btn.className = active
+            ? `py-3 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition ${FOCUS_META[n].color}`
+            : 'py-3 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:border-zinc-600 hover:text-zinc-200';
+        });
+        const cap = container.querySelector('#log-focus-caption');
+        if (cap) cap.textContent = `${selectedFocus}/5 · ${FOCUS_META[selectedFocus].label}`;
+      };
+
+      syncCategoryUI();
+      syncFocusUI();
+
+      container.querySelectorAll('[data-log-cat]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectedCategory = btn.dataset.logCat;
+          syncCategoryUI();
+        });
+      });
+
+      container.querySelectorAll('[data-log-focus]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectedFocus = Number(btn.dataset.logFocus);
+          syncFocusUI();
+        });
+      });
+
+      container.querySelectorAll('[data-quick-date]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const input = container.querySelector('#log-date');
+          input.value = btn.dataset.quickDate;
+          if (!editing) {
+            ui.logDraftDate = btn.dataset.quickDate;
+            renderContentOnly();
+          }
+        });
+      });
+
+      container.querySelector('#log-date')?.addEventListener('change', (e) => {
+        if (!editing) {
+          ui.logDraftDate = e.target.value;
+          renderContentOnly();
+        }
+      });
+
+      container.querySelector('#btn-load-existing-date')?.addEventListener('click', () => {
+        if (existingForDate) startEditLog(existingForDate.id);
+      });
+
+      container.querySelector('#btn-cancel-edit')?.addEventListener('click', () => {
+        ui.editingLogId = null;
+        ui.logDraftDate = getTodayISO();
+        renderContentOnly();
+      });
+
+      container.querySelector('#btn-reset-log-form')?.addEventListener('click', () => {
+        ui.editingLogId = null;
+        ui.logDraftDate = getTodayISO();
+        renderContentOnly();
+      });
+
+      container.querySelector('#daily-log-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const dateVal = container.querySelector('#log-date').value;
+        const winValues = [
+          container.querySelector('#log-win-1').value.trim(),
+          container.querySelector('#log-win-2').value.trim(),
+          container.querySelector('#log-win-3').value.trim()
+        ].filter(Boolean);
+        const metric = container.querySelector('#log-metric').value.trim();
+        const blocker = container.querySelector('#log-blocker').value.trim();
+        const tomorrowPriority = container.querySelector('#log-priority').value.trim();
+
+        if (!dateVal) {
+          showToast('Please select a date for this check-in.', 'warning');
+          return;
+        }
+        if (winValues.length === 0 && !metric && !blocker && !tomorrowPriority) {
+          showToast('Add at least one win, metric, lesson, or priority before saving.', 'warning');
+          return;
+        }
+
+        if (editing) {
+          const idx = state.logs.findIndex(l => l.id === editing.id);
+          if (idx !== -1) {
+            state.logs[idx] = {
+              ...state.logs[idx],
+              date: dateVal,
+              category: selectedCategory,
+              wins: winValues,
+              metric,
+              focus: selectedFocus,
+              blocker,
+              tomorrowPriority,
+              updatedAt: Date.now()
+            };
+          }
+          persistState();
+          ui.editingLogId = null;
+          ui.logDraftDate = getTodayISO();
+          showToast(`Updated check-in for ${dateVal}`, 'success');
+          switchTab('dashboard');
+        } else {
+          const newLog = {
+            id: uid('log'),
+            date: dateVal,
+            category: selectedCategory,
+            wins: winValues,
+            metric,
+            focus: selectedFocus,
+            blocker,
+            tomorrowPriority,
+            updatedAt: Date.now()
+          };
+          state.logs.push(newLog);
+          persistState();
+          ui.logDraftDate = getTodayISO();
+          showToast(`Saved nightly check-in for ${dateVal}`, 'success');
+          switchTab('dashboard');
+        }
+      });
+    }
+
+    // ==================== TAB 5: HISTORY ====================
+    function renderHistory(container) {
+      const sorted = getSortedLogs(ui.historySort);
+      const q = ui.historySearch.trim().toLowerCase();
+
+      const filtered = sorted.filter(log => {
+        if (ui.historyCategory !== 'all' && log.category !== ui.historyCategory) return false;
+        if (q) {
+          const hay = [
+            log.date,
+            log.category,
+            ...(log.wins || []),
+            log.metric || '',
+            log.blocker || '',
+            log.tomorrowPriority || ''
+          ].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      container.innerHTML = `
+        <section class="panel-enter space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <p class="text-xs font-mono text-zinc-400 uppercase tracking-wider mb-1">Archive</p>
+              <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight text-white">History</h2>
+              <p class="text-xs sm:text-sm text-zinc-400 mt-1">Search, filter, edit, or delete your past daily logs.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-mono text-zinc-500 px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 tabular-nums">
+                ${filtered.length} / ${state.logs.length} logs
+              </span>
+              <button id="btn-history-sort" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-mono text-zinc-300 transition">
+                <i data-lucide="arrow-up-down" class="w-3.5 h-3.5"></i>
+                ${ui.historySort === 'desc' ? 'Newest' : 'Oldest'}
+              </button>
+            </div>
+          </div>
+
+          <!-- Search + Category Filters -->
+          <div class="card p-4 space-y-3">
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input id="history-search-input" type="text" value="${escapeHtml(ui.historySearch)}" placeholder="Search wins, proof, blockers, priorities, or date (YYYY-MM-DD)..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-emerald-500/60" />
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" data-hist-cat="all" class="px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
+                ui.historyCategory === 'all' ? 'bg-zinc-100 text-zinc-950 border-zinc-100' : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:border-zinc-600 hover:text-zinc-200'
+              }">All</button>
+              ${CATEGORIES.map(cat => `
+                <button type="button" data-hist-cat="${escapeHtml(cat.id)}" class="px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
+                  ui.historyCategory === cat.id ? cat.badge : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:border-zinc-600 hover:text-zinc-200'
+                }">${escapeHtml(cat.label)}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Feed -->
+          ${state.logs.length === 0 ? `
+            <div class="card p-12 text-center">
+              <div class="w-11 h-11 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="inbox" class="w-5 h-5 text-zinc-500"></i>
+              </div>
+              <h3 class="text-sm font-semibold text-white">Your log history is empty</h3>
+              <p class="text-xs text-zinc-400 mt-1">Once you save daily check-ins, they will appear here.</p>
+              <div class="flex flex-wrap items-center justify-center gap-2 mt-4">
+                <button id="btn-hist-sample" type="button" class="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-medium text-zinc-200 transition">Load Sample Logs</button>
+                <button id="btn-hist-new" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-semibold transition">Log Today</button>
+              </div>
+            </div>
+          ` : filtered.length === 0 ? `
+            <div class="card p-10 text-center">
+              <p class="text-sm text-zinc-300">No logs match your search or category filter.</p>
+              <button id="btn-hist-clear" type="button" class="mt-3 px-4 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs text-zinc-200 transition">Clear Filters</button>
+            </div>
+          ` : `
+            <div class="space-y-3">
+              ${filtered.map(log => {
+                const cat = CATEGORY_MAP[log.category] || CATEGORIES[0];
+                const focus = FOCUS_META[log.focus] || FOCUS_META[3];
+                const wins = (log.wins || []).filter(w => String(w || '').trim().length > 0);
+                return `
+                  <article class="card p-4 sm:p-5 space-y-3.5 hover:border-zinc-700 transition">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                      <div class="flex flex-wrap items-center gap-2.5">
+                        <span class="font-mono text-sm font-semibold text-white tabular-nums">${escapeHtml(log.date)}</span>
+                        <span class="text-xs font-mono text-zinc-500">${escapeHtml(formatWeekday(log.date, 'short'))}</span>
+                        <span class="text-[11px] font-medium px-2 py-0.5 rounded-md border ${cat.badge}">${escapeHtml(log.category)}</span>
+                        <span class="text-[11px] font-mono px-2 py-0.5 rounded-md border ${focus.color} tabular-nums">Focus ${log.focus}/5</span>
+                      </div>
+
+                      <div class="flex items-center gap-1.5">
+                        <button type="button" data-hist-edit="${escapeHtml(log.id)}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs text-zinc-200 transition">
+                          <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                          Edit
+                        </button>
+                        <button type="button" data-hist-delete="${escapeHtml(log.id)}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-rose-500/15 border border-zinc-700 hover:border-rose-500/35 text-xs text-zinc-400 hover:text-rose-300 transition">
+                          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+
+                    ${wins.length > 0 ? `
+                      <ul class="space-y-1.5">
+                        ${wins.map(w => `
+                          <li class="flex items-start gap-2 text-sm text-zinc-200">
+                            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i>
+                            <span>${escapeHtml(w)}</span>
+                          </li>
+                        `).join('')}
+                      </ul>
+                    ` : ''}
+
+                    ${log.metric ? `
+                      <div class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-mono text-zinc-300 max-w-full">
+                        <i data-lucide="gauge" class="w-3.5 h-3.5 text-sky-400 shrink-0"></i>
+                        <span class="truncate">${escapeHtml(log.metric)}</span>
+                      </div>
+                    ` : ''}
+
+                    ${(log.blocker || log.tomorrowPriority) ? `
+                      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2.5 border-t border-zinc-800/80 text-xs">
+                        ${log.blocker ? `
+                          <div>
+                            <span class="font-mono uppercase text-[10px] text-zinc-500 block mb-0.5">Blocker / Lesson</span>
+                            <p class="text-zinc-300 leading-relaxed">${escapeHtml(log.blocker)}</p>
+                          </div>
+                        ` : ''}
+                        ${log.tomorrowPriority ? `
+                          <div>
+                            <span class="font-mono uppercase text-[10px] text-emerald-400/90 block mb-0.5">Tomorrow's #1 Priority</span>
+                            <p class="text-zinc-200 leading-relaxed">${escapeHtml(log.tomorrowPriority)}</p>
+                          </div>
+                        ` : ''}
+                      </div>
+                    ` : ''}
+                  </article>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </section>
+      `;
+
+      const searchEl = container.querySelector('#history-search-input');
+      if (searchEl) {
+        searchEl.addEventListener('input', (e) => {
+          const pos = e.target.selectionStart;
+          ui.historySearch = e.target.value;
+          renderContentOnly();
+          const next = document.getElementById('history-search-input');
+          if (next) {
+            next.focus();
+            next.setSelectionRange(pos, pos);
+          }
+        });
+      }
+
+      container.querySelectorAll('[data-hist-cat]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          ui.historyCategory = btn.dataset.histCat;
+          renderContentOnly();
+        });
+      });
+
+      container.querySelector('#btn-history-sort')?.addEventListener('click', () => {
+        ui.historySort = ui.historySort === 'desc' ? 'asc' : 'desc';
+        renderContentOnly();
+      });
+
+      container.querySelector('#btn-hist-sample')?.addEventListener('click', loadSampleLogs);
+      container.querySelector('#btn-hist-new')?.addEventListener('click', () => {
+        ui.editingLogId = null;
+        ui.logDraftDate = getTodayISO();
+        switchTab('log');
+      });
+      container.querySelector('#btn-hist-clear')?.addEventListener('click', () => {
+        ui.historySearch = '';
+        ui.historyCategory = 'all';
+        renderContentOnly();
+      });
+
+      container.querySelectorAll('[data-hist-edit]').forEach(btn => {
+        btn.addEventListener('click', () => startEditLog(btn.dataset.histEdit));
+      });
+
+      container.querySelectorAll('[data-hist-delete]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const log = state.logs.find(l => l.id === btn.dataset.histDelete);
+          if (!log) return;
+          showConfirmModal({
+            title: `Delete log for ${log.date}?`,
+            description: `This permanently removes your "${log.category}" check-in and its ${countWins(log)} logged wins.`,
+            confirmLabel: 'Delete Log',
+            destructive: true,
+            onConfirm: () => {
+              state.logs = state.logs.filter(l => l.id !== log.id);
+              if (ui.editingLogId === log.id) ui.editingLogId = null;
+              persistState();
+              renderAll();
+              showToast(`Deleted log for ${log.date}`, 'info');
+            }
+          });
+        });
+      });
+    }
+
+    // ==================== TAB 6: WEEKLY REVIEW ====================
+    function renderWeeklyReview(container) {
+      const todayISO = getTodayISO();
+      const last7 = getLastNDates(7, todayISO);
+      const weekRangeLabel = `${formatDisplayDate(last7[0], { month: 'short', day: 'numeric' })} – ${formatDisplayDate(last7[6], { month: 'short', day: 'numeric', year: 'numeric' })}`;
+
+      const weekLogs = state.logs.filter(l => last7.includes(l.date));
+      const loggedDates = new Set(weekLogs.map(l => l.date));
+      const uniqueDaysLogged = loggedDates.size;
+      const totalWins = weekLogs.reduce((acc, l) => acc + countWins(l), 0);
+      const avgFocus = weekLogs.length > 0
+        ? weekLogs.reduce((acc, l) => acc + (Number(l.focus) || 0), 0) / weekLogs.length
+        : 0;
+      const consistencyPct = Math.round((uniqueDaysLogged / 7) * 100);
+
+      // Category counts in last 7 days
+      const catCounts = Object.fromEntries(CATEGORIES.map(c => [c.id, 0]));
+      weekLogs.forEach(l => {
+        if (catCounts[l.category] !== undefined) catCounts[l.category]++;
+      });
+      const maxCatCount = Math.max(1, ...Object.values(catCounts));
+
+      // Top wins suggestions from last 7 days
+      const recentWinChoices = weekLogs
+        .flatMap(l => (l.wins || []).map(w => ({ text: String(w || '').trim(), category: l.category, date: l.date })))
+        .filter(item => item.text.length > 0)
+        .slice(0, 6);
+
+      const currentPin = state.weeklyPin || { title: '', category: 'DSA & CP', note: '', weekLabel: weekRangeLabel };
+
+      container.innerHTML = `
+        <section class="panel-enter space-y-5">
+          <div>
+            <p class="text-xs font-mono text-amber-400 uppercase tracking-wider mb-1">Last 7 Days</p>
+            <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight text-white">Weekly Review</h2>
+            <p class="text-xs sm:text-sm font-mono text-zinc-500 mt-1">${escapeHtml(weekRangeLabel)}</p>
+          </div>
+
+          <!-- Summary KPIs -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="card p-4 sm:p-5">
+              <p class="text-xs text-zinc-400">Logs This Week</p>
+              <p class="text-2xl sm:text-3xl font-mono font-bold text-white tabular-nums mt-2">${uniqueDaysLogged}<span class="text-sm text-zinc-500 font-normal"> / 7</span></p>
+              <p class="text-[11px] font-mono text-zinc-500 mt-1">${weekLogs.length} total entries</p>
+            </div>
+            <div class="card p-4 sm:p-5">
+              <p class="text-xs text-zinc-400">Total Wins</p>
+              <p class="text-2xl sm:text-3xl font-mono font-bold text-emerald-400 tabular-nums mt-2">${totalWins}</p>
+              <p class="text-[11px] font-mono text-zinc-500 mt-1">last 7 days</p>
+            </div>
+            <div class="card p-4 sm:p-5">
+              <p class="text-xs text-zinc-400">Avg Focus</p>
+              <p class="text-2xl sm:text-3xl font-mono font-bold text-sky-400 tabular-nums mt-2">${weekLogs.length > 0 ? avgFocus.toFixed(1) : '—'}<span class="text-sm text-zinc-500 font-normal"> / 5</span></p>
+              <p class="text-[11px] font-mono text-zinc-500 mt-1">energy average</p>
+            </div>
+            <div class="card p-4 sm:p-5">
+              <p class="text-xs text-zinc-400">Consistency</p>
+              <p class="text-2xl sm:text-3xl font-mono font-bold text-amber-400 tabular-nums mt-2">${consistencyPct}%</p>
+              <p class="text-[11px] font-mono text-zinc-500 mt-1">days active</p>
+            </div>
+          </div>
+
+          <!-- 7-Day Consistency Indicator Dots -->
+          <div class="card p-5">
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <h3 class="text-sm font-semibold text-white">7-Day Consistency</h3>
+              <span class="text-xs font-mono text-zinc-500">Click any day to log or edit</span>
+            </div>
+            <div class="grid grid-cols-7 gap-2 sm:gap-3">
+              ${last7.map(d => {
+                const dayLog = weekLogs.find(l => l.date === d);
+                const cat = dayLog ? CATEGORY_MAP[dayLog.category] : null;
+                const isToday = d === todayISO;
+                return `
+                  <button type="button" data-review-day="${d}" title="${d}${dayLog ? `: ${dayLog.category} (Focus ${dayLog.focus}/5)` : ': No log'}"
+                    class="flex flex-col items-center gap-2 py-3 px-1 rounded-xl border transition ${
+                      dayLog
+                        ? 'bg-emerald-500/10 border-emerald-500/30 hover:border-emerald-400'
+                        : 'bg-[#0d0d11] border-zinc-800 hover:border-zinc-600'
+                    } ${isToday ? 'ring-1 ring-white/50' : ''}">
+                    <span class="text-[10px] font-mono uppercase ${isToday ? 'text-white font-semibold' : 'text-zinc-500'}">${escapeHtml(formatWeekday(d, 'short'))}</span>
+                    <span class="w-4 h-4 rounded-full flex items-center justify-center ${
+                      dayLog ? (cat ? cat.dot : 'bg-emerald-400') : 'bg-zinc-800 border border-zinc-700'
+                    }">
+                      ${dayLog ? `<span class="w-1.5 h-1.5 rounded-full bg-zinc-950/70"></span>` : ''}
+                    </span>
+                    <span class="text-xs font-mono tabular-nums ${dayLog ? 'text-zinc-200' : 'text-zinc-600'}">${d.slice(8)}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <!-- Horizontal Category Breakdown Bars -->
+            <div class="card p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-semibold text-white">Category Breakdown</h3>
+                <span class="text-[11px] font-mono text-zinc-500">${weekLogs.length} logs</span>
+              </div>
+              <div class="space-y-3.5">
+                ${CATEGORIES.map(cat => {
+                  const count = catCounts[cat.id];
+                  const share = weekLogs.length > 0 ? Math.round((count / weekLogs.length) * 100) : 0;
+                  const barWidth = weekLogs.length > 0 ? (count / maxCatCount) * 100 : 0;
+                  return `
+                    <div class="space-y-1.5">
+                      <div class="flex items-center justify-between text-xs">
+                        <span class="flex items-center gap-2 text-zinc-300 font-medium">
+                          <span class="w-2 h-2 rounded-full ${cat.dot}"></span>
+                          ${escapeHtml(cat.label)}
+                        </span>
+                        <span class="font-mono text-zinc-400 tabular-nums">${count} <span class="text-zinc-600">(${share}%)</span></span>
+                      </div>
+                      <div class="h-2.5 rounded-full bg-zinc-900 border border-zinc-800/80 overflow-hidden">
+                        <div class="h-full rounded-full ${cat.bar} transition-all duration-500" style="width: ${barWidth}%"></div>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- Pin #1 Achievement of the Week Form -->
+            <div class="card p-5 space-y-4 relative overflow-hidden">
+              <div class="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-amber-400/70 to-transparent"></div>
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="trophy" class="w-4 h-4 text-amber-400"></i>
+                  <h3 class="text-sm font-semibold text-white">Pin #1 Achievement of the Week</h3>
+                </div>
+                ${state.weeklyPin ? `
+                  <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-300">Pinned</span>
+                ` : ''}
+              </div>
+
+              ${recentWinChoices.length > 0 ? `
+                <div>
+                  <p class="text-[11px] font-mono text-zinc-500 mb-1.5">Quick-pick from this week's wins:</p>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${recentWinChoices.map((w, i) => `
+                      <button type="button" data-pick-win="${i}" class="text-left text-[11px] px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 hover:border-amber-500/40 text-zinc-300 max-w-full truncate transition">
+                        ${escapeHtml(w.text)}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+
+              <form id="weekly-pin-form" class="space-y-3">
+                <div>
+                  <label for="pin-title" class="block text-xs font-medium text-zinc-300 mb-1">Achievement Title *</label>
+                  <input id="pin-title" type="text" required value="${escapeHtml(currentPin.title || '')}" placeholder="e.g. Hit a 14-day DSA streak & shipped v1.0 MVP" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-amber-400" />
+                </div>
+
+                <div>
+                  <label for="pin-category" class="block text-xs font-medium text-zinc-300 mb-1">Category</label>
+                  <select id="pin-category" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white focus:outline-none focus:border-amber-400">
+                    ${CATEGORIES.map(c => `<option value="${escapeHtml(c.id)}" ${currentPin.category === c.id ? 'selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}
+                  </select>
+                </div>
+
+                <div>
+                  <label for="pin-note" class="block text-xs font-medium text-zinc-300 mb-1">Why it matters / Proof</label>
+                  <textarea id="pin-note" rows="2" placeholder="Optional metric, URL note, or reflection..." class="w-full px-3.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-amber-400 resize-y">${escapeHtml(currentPin.note || '')}</textarea>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+                  ${state.weeklyPin ? `
+                    <button id="btn-unpin-week" type="button" class="px-3 py-2 rounded-xl text-xs font-medium text-rose-400 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/25 transition">Unpin</button>
+                  ` : '<span></span>'}
+                  <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 text-xs sm:text-sm font-semibold transition">
+                    <i data-lucide="pin" class="w-3.5 h-3.5"></i>
+                    Pin to Dashboard
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </section>
+      `;
+
+      container.querySelectorAll('[data-review-day]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const d = btn.dataset.reviewDay;
+          const existing = state.logs.find(l => l.date === d);
+          if (existing) startEditLog(existing.id);
+          else {
+            ui.editingLogId = null;
+            ui.logDraftDate = d;
+            switchTab('log');
+          }
+        });
+      });
+
+      container.querySelectorAll('[data-pick-win]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = recentWinChoices[Number(btn.dataset.pickWin)];
+          if (!item) return;
+          container.querySelector('#pin-title').value = item.text;
+          container.querySelector('#pin-category').value = item.category;
+        });
+      });
+
+      container.querySelector('#btn-unpin-week')?.addEventListener('click', () => {
+        showConfirmModal({
+          title: 'Unpin #1 Achievement?',
+          description: 'Remove the pinned weekly achievement from your Dashboard card.',
+          confirmLabel: 'Unpin',
+          destructive: true,
+          onConfirm: () => {
+            state.weeklyPin = null;
+            persistState();
+            renderAll();
+            showToast('Weekly achievement unpinned', 'info');
+          }
+        });
+      });
+
+      container.querySelector('#weekly-pin-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = container.querySelector('#pin-title').value.trim();
+        if (!title) {
+          showToast('Enter an achievement title to pin.', 'warning');
+          return;
+        }
+        state.weeklyPin = {
+          title,
+          category: container.querySelector('#pin-category').value,
+          note: container.querySelector('#pin-note').value.trim(),
+          weekLabel: weekRangeLabel,
+          updatedAt: Date.now()
+        };
+        persistState();
+        renderAll();
+        showToast('Pinned #1 Win of the Week to Dashboard', 'success');
+      });
+    }
+
+    // ==================== SYNC & DATA BACKUP MODAL ====================
+    function openSyncModal() {
+      const existingCfgStr = localStorage.getItem(STORAGE_KEYS.fbConfig) || '';
+      const hasEmbeddedCfg = Boolean(firebaseConfig && firebaseConfig.projectId);
+
+      openModal(`
+        <div class="p-5 sm:p-6 space-y-5">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h3 class="text-lg font-semibold text-white">Storage &amp; Cloud Sync</h3>
+              <p class="text-xs text-zinc-400 mt-0.5">PulseLog saves automatically to <span class="font-mono text-zinc-200">localStorage</span> and optionally syncs with Firebase Firestore.</p>
+            </div>
+            <button id="sync-modal-close" type="button" class="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-500 hover:text-white transition" aria-label="Close">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <span class="w-2.5 h-2.5 rounded-full ${
+                syncManager.mode === 'cloud' ? 'bg-emerald-400' : syncManager.mode === 'error' ? 'bg-rose-400' : 'bg-amber-400'
+              }"></span>
+              <div>
+                <p class="text-sm font-medium text-white">${
+                  syncManager.mode === 'cloud' ? 'Connected to Firebase Firestore' : syncManager.mode === 'error' ? 'Local Fallback Active' : 'Local Mode Active'
+                }</p>
+                <p class="text-[11px] font-mono text-zinc-500">${escapeHtml(syncManager.message)}</p>
+              </div>
+            </div>
+            ${syncManager.mode === 'cloud' && !hasEmbeddedCfg ? `
+              <button id="btn-fb-disconnect" type="button" class="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[11px] text-rose-300 transition">Disconnect</button>
+            ` : ''}
+          </div>
+
+          <form id="sync-config-form" class="space-y-3">
+            <div>
+              <label for="fb-workspace-id" class="block text-xs font-medium text-zinc-300 mb-1">Workspace Document ID</label>
+              <input id="fb-workspace-id" type="text" value="${escapeHtml(syncManager.workspaceId)}" placeholder="default_workspace" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-mono text-white focus:outline-none focus:border-emerald-500" />
+            </div>
+            <div>
+              <label for="fb-config-json" class="block text-xs font-medium text-zinc-300 mb-1">Firebase Config JSON ${hasEmbeddedCfg ? '<span class="text-emerald-400">(override embedded)</span>' : '<span class="text-zinc-500">(optional)</span>'}</label>
+              <textarea id="fb-config-json" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}' class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-mono text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-emerald-500">${escapeHtml(existingCfgStr)}</textarea>
+            </div>
+            <div class="flex items-center justify-end gap-2">
+              <button type="submit" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-semibold transition">Save &amp; Connect</button>
+            </div>
+          </form>
+
+          <div class="pt-4 border-t border-zinc-800 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <button id="btn-export-json" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs text-zinc-200 transition">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                Export JSON
+              </button>
+              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs text-zinc-200 transition cursor-pointer">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                Import JSON
+                <input id="input-import-json" type="file" accept="application/json" class="hidden" />
+              </label>
+            </div>
+            <button id="btn-wipe-data" type="button" class="text-xs text-rose-400 hover:text-rose-300 transition">Reset All Data</button>
+          </div>
+        </div>
+      `, {
+        maxWidth: 'max-w-lg',
+        onMount(root) {
+          root.querySelector('#sync-modal-close').addEventListener('click', closeModal);
+
+          root.querySelector('#btn-fb-disconnect')?.addEventListener('click', () => {
+            syncManager.disconnect();
+            closeModal();
+            showToast('Disconnected Firestore — switched to Local Mode', 'info');
+          });
+
+          root.querySelector('#sync-config-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const ws = root.querySelector('#fb-workspace-id').value.trim() || 'default_workspace';
+            const rawJson = root.querySelector('#fb-config-json').value.trim();
+
+            syncManager.workspaceId = ws;
+            localStorage.setItem(STORAGE_KEYS.workspaceId, ws);
+
+            if (!rawJson) {
+              localStorage.removeItem(STORAGE_KEYS.fbConfig);
+              syncManager.disconnect();
+              closeModal();
+              showToast('Using Local Mode (localStorage)', 'info');
+              return;
+            }
+            try {
+              const parsed = JSON.parse(rawJson);
+              if (!parsed || !parsed.projectId) {
+                showToast('Config JSON must include a valid "projectId".', 'warning');
+                return;
+              }
+              localStorage.setItem(STORAGE_KEYS.fbConfig, JSON.stringify(parsed));
+              closeModal();
+              await syncManager.init();
+            } catch {
+              showToast('Invalid JSON format in Firebase config.', 'error');
+            }
+          });
+
+          root.querySelector('#btn-export-json').addEventListener('click', () => {
+            const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `pulselog-backup-${getTodayISO()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Exported PulseLog backup JSON', 'success');
+          });
+
+          root.querySelector('#input-import-json').addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+              try {
+                const parsed = JSON.parse(String(reader.result));
+                state = normalizeState(parsed);
+                persistState();
+                closeModal();
+                renderAll();
+                showToast('Backup imported successfully', 'success');
+              } catch {
+                showToast('Could not parse backup JSON file.', 'error');
+              }
+            };
+            reader.readAsText(file);
+          });
+
+          root.querySelector('#btn-wipe-data').addEventListener('click', () => {
+            showConfirmModal({
+              title: 'Reset all PulseLog data?',
+              description: 'This clears all daily logs, DSA calendars, and JLPT progress stored in this browser (and resets your Kanji deck to starter N5/N4).',
+              confirmLabel: 'Reset Everything',
+              destructive: true,
+              onConfirm: () => {
+                state = createEmptyState();
+                persistState();
+                renderAll();
+                showToast('All PulseLog data reset', 'info');
+              }
+            });
+          });
+        }
+      });
+    }
+
+    // ==================== SAMPLE DATA GENERATORS ====================
+    function loadSampleLogs() {
+      const today = getTodayISO();
+      const samples = [
+        {
+          offset: 0,
+          category: 'DSA & CP',
+          wins: [
+            'Solved 2 LeetCode Medium graph problems cleanly on first attempt',
+            'Upsolved Codeforces Div. 2 Problem C using prefix sums',
+            'Reviewed Dijkstra and Bellman-Ford template edge cases'
+          ],
+          metric: '4 problems solved · 2h 40m focused block',
+          focus: 5,
+          blocker: 'Spent 15 minutes debugging an off-by-one on visited array; write invariants first.',
+          tomorrowPriority: 'Complete 2 DP on trees problems and merge PulseLog sync PR'
+        },
+        {
+          offset: -1,
+          category: 'Projects & Startup',
+          wins: [
+            'Shipped responsive mobile bottom navigation and toast feedback',
+            'Cut initial bundle latency by removing redundant re-renders',
+            'Documented deployment workflow for Vercel & GitHub Pages'
+          ],
+          metric: '3 PRs merged · 1.2k lines cleaned',
+          focus: 4,
+          blocker: 'Over-engineered state schema before locking UI flow.',
+          tomorrowPriority: 'Finish nightly DSA streak audit and test offline fallback'
+        },
+        {
+          offset: -2,
+          category: 'Cybersecurity',
+          wins: [
+            'Completed two JWT vulnerability labs on PortSwigger Academy',
+            'Built automated header audit checklist for staging endpoints',
+            'Read RFC 7519 sections on algorithm confusion attacks'
+          ],
+          metric: '2 labs solved · 1 checklist shipped',
+          focus: 4,
+          blocker: 'Got sidetracked debugging Burp proxy certificate on macOS.',
+          tomorrowPriority: 'Test SSRF filtering rules and write lab post-mortem notes'
+        },
+        {
+          offset: -3,
+          category: 'Academics',
+          wins: [
+            'Finished Operating Systems paging & TLB problem set early',
+            'Drilled 20 N5 kanji flashcards and practiced Katakana row R/W',
+            'Summarized lecture 7 notes into concise recall questions'
+          ],
+          metric: '1 problem set complete · 45 min JLPT',
+          focus: 3,
+          blocker: 'Low afternoon energy after back-to-back lectures; take a 20m walk.',
+          tomorrowPriority: 'Lock in morning deep work before checking messages'
+        },
+        {
+          offset: -4,
+          category: 'DSA & CP',
+          wins: [
+            'Reached a 5-day streak across LeetCode and Codeforces',
+            'Implemented iterative segment tree from memory in 14 minutes',
+            'Added clean problem links to weekly revision notes'
+          ],
+          metric: '3 solved · 14m segtree drill',
+          focus: 5,
+          blocker: 'Rushed sample test cases on Problem B and ate a WA penalty.',
+          tomorrowPriority: 'Slow down on constraints check before submitting'
+        },
+        {
+          offset: -5,
+          category: 'Personal / Health',
+          wins: [
+            'Hit 7.5 hours of sleep and morning 5K run',
+            'Zero phone scrolling for first 60 minutes after waking',
+            'Prepped meals for the next three study days'
+          ],
+          metric: '5.1 km run · 7h 30m sleep',
+          focus: 4,
+          blocker: 'Late caffeine pushed bedtime 30 minutes back.',
+          tomorrowPriority: 'Kick off the week with 2 LeetCode Mediums before noon'
+        },
+        {
+          offset: -7,
+          category: 'Projects & Startup',
+          wins: [
+            'Sketched architecture for PulseLog unified command center',
+            'Validated localStorage persistence schema across tabs'
+          ],
+          metric: '1 RFC doc · 0 console errors',
+          focus: 4,
+          blocker: 'Scope creep on optional themes — stay focused on core polish.',
+          tomorrowPriority: 'Build full 12-month clickable calendar view'
+        }
+      ];
+
+      samples.forEach((s, idx) => {
+        const d = addDaysISO(today, s.offset);
+        if (!state.logs.some(l => l.date === d)) {
+          state.logs.push({
+            id: uid('log'),
+            date: d,
+            category: s.category,
+            wins: s.wins,
+            metric: s.metric,
+            focus: s.focus,
+            blocker: s.blocker,
+            tomorrowPriority: s.tomorrowPriority,
+            updatedAt: Date.now() - idx * 60000
+          });
+        }
+      });
+
+      if (!state.weeklyPin) {
+        const last7 = getLastNDates(7, today);
+        state.weeklyPin = {
+          title: 'Shipped PulseLog Command Center & kept a strong DSA streak all week',
+          category: 'DSA & CP',
+          note: '4/7+ consistent check-ins with high-focus execution across projects and algorithms.',
+          weekLabel: `${formatDisplayDate(last7[0], { month: 'short', day: 'numeric' })} – ${formatDisplayDate(last7[6], { month: 'short', day: 'numeric', year: 'numeric' })}`,
+          updatedAt: Date.now()
+        };
+      }
+
+      persistState();
+      renderAll();
+      showToast('Loaded sample daily logs & pinned weekly win', 'success');
+    }
+
+    function loadSampleDSA(year) {
+      const todayISO = getTodayISO();
+      const currentYear = new Date().getFullYear();
+      const endISO = year === currentYear ? todayISO : (year < currentYear ? `${year}-12-31` : `${year}-03-31`);
+
+      const lcSamples = [
+        'Two Sum — https://leetcode.com/problems/two-sum/\nValid Parentheses',
+        'LRU Cache — https://leetcode.com/problems/lru-cache/\nNumber of Islands',
+        'Course Schedule II\nWord Ladder — https://leetcode.com/problems/word-ladder/',
+        'Longest Increasing Subsequence\nCoin Change\nHouse Robber II',
+        'Merge k Sorted Lists\nMedian of Two Sorted Arrays\nTrapping Rain Water\nMinimum Window Substring'
+      ];
+      const cfSamples = [
+        '1950C Clock Conversion — https://codeforces.com/problemset/problem/1950/C',
+        '1926C Vlad and a Sum of Sum of Digits\n1915E Romantic Glasses',
+        '1899C Yarik and Array\n1873F Money Trees',
+        '1850G The Morning Star\n1846E2 Rudolf and Snowflakes\n1829G Hits Different'
+      ];
+
+      // Deterministic pseudo-random generator for clean, repeatable streaks with explicit 0 breaks
+      let seed = year * 7919;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) % 4294967296;
+        return seed / 4294967296;
+      };
+
+      const startISO = `${year}-01-01`;
+      let d = startISO;
+      while (d <= endISO) {
+        const diffToEnd = Math.round((parseISODate(endISO) - parseISODate(d)) / 86400000);
+
+        // LeetCode: guarantee a crisp active 12-day streak ending on endISO (with a 0 break at day -13)
+        if (diffToEnd >= 0 && diffToEnd <= 11) {
+          const count = diffToEnd % 4 === 0 ? 3 : 2;
+          state.dsa.leetcode[d] = {
+            count,
+            difficulty: count >= 3 ? 'Medium' : 'Easy',
+            rating: '45 mins',
+            problems: lcSamples[diffToEnd % lcSamples.length],
+            notes: 'Focused streak sprint — clean pattern recognition.',
+            updatedAt: Date.now()
+          };
+        } else if (diffToEnd === 12) {
+          state.dsa.leetcode[d] = {
+            count: 0,
+            difficulty: '',
+            rating: '',
+            problems: '',
+            notes: 'Rest / travel day — strict reset to 0.',
+            updatedAt: Date.now()
+          };
+        } else {
+          const r = rand();
+          if (r > 0.36) {
+            const count = r > 0.90 ? 4 : r > 0.76 ? 3 : r > 0.52 ? 2 : 1;
+            state.dsa.leetcode[d] = {
+              count,
+              difficulty: r > 0.8 ? 'Hard' : r > 0.55 ? 'Medium' : 'Easy',
+              rating: count >= 3 ? '70 mins' : '35 mins',
+              problems: lcSamples[Math.floor(rand() * lcSamples.length)],
+              notes: 'Reviewed optimal time/space complexity.',
+              updatedAt: Date.now()
+            };
+          } else if (r < 0.08) {
+            state.dsa.leetcode[d] = { count: 0, difficulty: '', rating: '', problems: '', notes: 'Zero day', updatedAt: Date.now() };
+          }
+        }
+
+        // Codeforces: active 6-day streak ending on endISO (0 break at day -7)
+        if (diffToEnd >= 0 && diffToEnd <= 5) {
+          const count = diffToEnd % 3 === 0 ? 2 : 1;
+          state.dsa.codeforces[d] = {
+            count,
+            difficulty: count >= 2 ? 'Div. 2' : 'Div. 3/4',
+            rating: count >= 2 ? '1300, 1500' : '1200',
+            problems: cfSamples[diffToEnd % cfSamples.length],
+            notes: 'Upsolved after reading editorial hints.',
+            updatedAt: Date.now()
+          };
+        } else if (diffToEnd === 6) {
+          state.dsa.codeforces[d] = {
+            count: 0,
+            difficulty: '',
+            rating: '',
+            problems: '',
+            notes: 'Missed contest — strict streak reset.',
+            updatedAt: Date.now()
+          };
+        } else {
+          const r = rand();
+          if (r > 0.52) {
+            const count = r > 0.92 ? 4 : r > 0.82 ? 3 : r > 0.68 ? 2 : 1;
+            state.dsa.codeforces[d] = {
+              count,
+              difficulty: r > 0.82 ? 'Div. 2' : 'Div. 3/4',
+              rating: count >= 3 ? '1400–1600' : '1100–1300',
+              problems: cfSamples[Math.floor(rand() * cfSamples.length)],
+              notes: 'Good implementation speed.',
+              updatedAt: Date.now()
+            };
+          } else if (r < 0.06) {
+            state.dsa.codeforces[d] = { count: 0, difficulty: '', rating: '', problems: '', notes: 'Zero day', updatedAt: Date.now() };
+          }
+        }
+
+        d = addDaysISO(d, 1);
+      }
+
+      persistState();
+      renderAll();
+      showToast(`Loaded sample LeetCode & Codeforces data for ${year}`, 'success');
+    }
+
+    function loadSampleJLPT() {
+      state.jlpt.hiragana = {};
+      state.jlpt.katakana = {};
+
+      HIRAGANA_CHARS.forEach((c, idx) => {
+        if (idx < 28) state.jlpt.hiragana[c.char] = 'mastered';
+        else if (idx < 36) state.jlpt.hiragana[c.char] = 'learning';
+      });
+
+      KATAKANA_CHARS.forEach((c, idx) => {
+        if (idx < 16) state.jlpt.katakana[c.char] = 'mastered';
+        else if (idx < 26) state.jlpt.katakana[c.char] = 'learning';
+      });
+
+      const today = getTodayISO();
+      state.jlpt.practice.hiragana[today] = 18;
+      state.jlpt.practice.katakana[today] = 12;
+
+      state.jlpt.kanji.forEach((k, idx) => {
+        if (k.level === 'N5') {
+          k.status = idx < 12 ? 'mastered' : idx < 20 ? 'learning' : 'not_started';
+        } else if (k.level === 'N4') {
+          k.status = idx % 5 === 0 ? 'learning' : idx % 7 === 0 ? 'mastered' : 'not_started';
+        }
+      });
+
+      persistState();
+      renderAll();
+      showToast('Loaded sample JLPT Hiragana, Katakana & Kanji progress', 'success');
+    }
+
+    // ==================== MAIN RENDERERS ====================
+    function renderContentOnly() {
+      const container = document.getElementById('app-content');
+      if (!container) return;
+      switch (ui.activeTab) {
+        case 'dashboard': renderDashboard(container); break;
+        case 'dsa': renderDSA(container); break;
+        case 'jlpt': renderJLPT(container); break;
+        case 'log': renderLogForm(container); break;
+        case 'history': renderHistory(container); break;
+        case 'review': renderWeeklyReview(container); break;
+        default: renderDashboard(container);
+      }
+      refreshIcons();
+    }
+
+    function renderAll() {
+      renderNavigation();
+      renderContentOnly();
+      updateSyncIndicators();
+    }
+
+    // ==================== BOOTSTRAP ====================
+    document.getElementById('btn-open-sync-desktop')?.addEventListener('click', openSyncModal);
+    document.getElementById('btn-open-sync-mobile')?.addEventListener('click', openSyncModal);
+
+    renderAll();
+    syncManager.init();
+  </script>
+</body>
+</html>
